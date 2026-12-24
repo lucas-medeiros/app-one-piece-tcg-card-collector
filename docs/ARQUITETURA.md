@@ -1,24 +1,29 @@
 # Arquitetura
 
-Atualizado na Fase 1 (24/12/2026).
+Atualizado na Fase 2 (24/12/2026).
 
 ## Visão geral
 
 ```mermaid
 flowchart LR
   subgraph GH["GitHub (grátis)"]
-    ACT["Action diária<br/>scripts/catalog"] -->|"valida, normaliza"| JSON["JSON estático<br/>manifest · catalog · prices"]
+    ACT["Action diária<br/>scripts/catalog"] -->|"valida, normaliza"| JSON["JSON estático<br/>manifest (com câmbio) · catalog<br/>prices · history"]
     JSON --> PAGES["GitHub Pages"]
     APP["Build do app"] --> PAGES
   end
-  TCG["tcgcsv.com<br/>(TCGplayer)"] -->|"1x por dia"| ACT
+  TCG["tcgcsv.com<br/>(preços do dia e arquivos passados)"] -->|"1x por dia"| ACT
+  BCB["Banco Central<br/>(dólar PTAX)"] -->|"1x por dia"| ACT
   CDN["CDN de imagens<br/>do TCGplayer"]
 
   subgraph DEV["Aparelho"]
     SW["Service worker<br/>app e imagens"]
     SRC["CatalogSource<br/>(adaptador)"] --> SYNC["sync.ts"] --> DB1[("IndexedDB<br/>conves-catalogo")]
     DB2[("IndexedDB<br/>conves-colecao")]
+    VAL["domain/value.ts<br/>(preço, lucro, variações)"]
     DB1 --> UI["Interface React"]
+    DB1 --> VAL
+    DB2 --> VAL --> UI
+    VAL -->|"retrato diário"| DB2
     DB2 <--> UI
     UI <--> FILES["CSV / JSON"]
   end
@@ -37,6 +42,8 @@ Não há servidor, conta nem chave de API.
 | Dados locais | IndexedDB com Dexie |
 | Grade | TanStack Virtual: só as linhas visíveis existem na página |
 | Offline | vite-plugin-pwa (Workbox); até 4.000 imagens em cache |
+| Gráficos | SVG próprio (`src/ui/LineChart.tsx`), sem biblioteca |
+| Histórico na geração | 7zip-bin, para abrir os arquivos diários do TCGCSV |
 | Testes e lint | Vitest, fake-indexeddb, oxlint |
 | Publicação | GitHub Actions e GitHub Pages |
 
@@ -44,7 +51,7 @@ Não há servidor, conta nem chave de API.
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/domain` | Regras puras, sem React nem banco: tipos, progresso, filtros, CSV, backup, valores |
+| `src/domain` | Regras puras, sem React nem banco: tipos, progresso, filtros, valor, pastas, CSV, backup |
 | `src/data` | Bancos, adaptador do catálogo, sincronização, repositório da coleção |
 | `src/pages`, `src/ui` | Telas e componentes |
 | `scripts/catalog` | Download e normalização do catálogo; roda na Action, nunca no app |
@@ -57,12 +64,20 @@ Não há servidor, conta nem chave de API.
 - `CardSet`: código, nome, tipo, lançamento, idioma e `ownPrefixes`, que define o set básico.
 - `Card`: atributos de jogo, um por código.
 - `Printing`: cada impressão, com variante, raridade, acabamentos e imagem. O `id` é `tcg:<id do produto no TCGplayer>`, porque o código da carta não distingue variantes.
-- `PriceFile`: preço de mercado em USD, por impressão e acabamento, com fonte e data.
+- `SealedProduct`: produto fechado, com tipo deduzido do nome.
+- `PriceFile`: preço de mercado em USD, de impressões (por acabamento) e selados, com fonte e data.
+- `PriceHistory`: preços passados em datas escolhidas, com o câmbio de cada data. Fica em tabela separada e só é lido onde há gráfico.
+- `FxRate`: dólar PTAX de venda, dentro do manifesto.
 
 **Coleção** (`conves-colecao`), só do usuário:
 
-- `CollectionItem`: um lote, com quantidade, idioma, acabamento, condição, graduação, preço pago, data, local e observação. Leva um `snapshot` com código, nome, variante e set, e por isso continua legível se a impressão sumir do catálogo.
-- `Settings`: tema, moeda, câmbio, cópias para guardar.
+- `CollectionItem`: um lote, com quantidade, idioma, acabamento, condição, graduação, preço pago, data, local e observação. Aceita um valor atual próprio, para graduadas e japonesas. Leva um `snapshot` com código, nome, variante e set, e por isso continua legível se a impressão sumir do catálogo.
+- `SealedItem`: selado, com quantidade, preço pago, data e local.
+- `WishlistItem`: um por impressão, com prioridade e preço-alvo.
+- `Binder`: nome, 3 ou 4 colunas e a sequência de bolsos; não altera a coleção.
+- `ManualPrice`: preço em reais informado para uma impressão ou selado.
+- `PortfolioDay`: valor e custo do dia, em real e dólar.
+- `Settings`: tema, moeda, câmbio informado, cópias para guardar.
 
 ## Decisões
 
@@ -72,11 +87,21 @@ Não há servidor, conta nem chave de API.
 - **Set básico.** Em boosters, um de cada código com o prefixo do set; SPs e reimpressões de outros sets contam só no master. Em decks e premium boosters, todo código conta. DON!! não tem código e só conta no master.
 - **Acabamento é campo do lote.** Cerca de 90 impressões existem em normal e foil. Separá-las em duas deixaria os `id` instáveis, porque a fonte só informa o acabamento quando há preço. No master, ter um dos dois basta.
 - **Toque rápido só mexe no lote simples.** Um lote com qualquer detalhe só muda pela ficha da carta.
+- **Ordem dos preços.** Valor do lote, depois preço informado para a carta, depois mercado convertido. Carta japonesa sem valor próprio fica sem preço, porque a fonte só cobre a versão em inglês.
+- **Lucro só de quem tem custo e preço.** Comparar o valor de tudo com o custo de uma parte daria um lucro falso.
+- **Dois gráficos de evolução.** "Registro diário" é o que o app gravou em cada dia de uso. "Cartas de hoje" refaz o valor dos itens atuais a preços passados, e por isso funciona desde o primeiro dia.
+- **Altas e baixas usam o câmbio de hoje nas duas pontas.** Medem a carta, não o dólar. Os gráficos usam o câmbio de cada data.
+- **Datas do histórico.** Os últimos 13 domingos, o dia 1º de 12 meses e os pontos de 1, 7, 30 e 90 dias. Cada dia já baixado para o catálogo vira histórico, então a Action quase não busca arquivos antigos.
+- **Câmbio na Action, não no app.** Evita depender de outra rede no celular. Um câmbio informado em Ajustes tem prioridade.
 - **Backup é tudo ou nada; CSV aproveita as linhas boas** e lista as ruins.
 - **Correções manuais.** `scripts/catalog/corrections.json` conserta erros da fonte em atributos que afetam filtros e decks.
 
 ## Limites conhecidos
 
 - Catálogo e preços só da versão em inglês, sem preço por condição.
+- Custos em dólar são convertidos pelo câmbio de hoje, não pelo da compra.
+- Graduada sem valor próprio conta pelo preço da carta sem graduação; a tela avisa.
+- O retrato diário só é gravado nos dias em que o app é aberto.
+- O tipo dos selados vem do nome do produto e pode errar em casos raros.
 - Algumas cartas não têm imagem na fonte, e outras trazem a marca "SAMPLE".
 - A fonte tem erros pontuais de digitação. Para corrigir um, edite `corrections.json`.

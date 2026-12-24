@@ -1,4 +1,7 @@
-import { CONDITIONS, CURRENCIES, DEFAULT_SETTINGS, GRADERS, LANGUAGES, type Catalog, type CollectionItem, type Manifest, type PriceFile, type Settings } from './types';
+import {
+  CONDITIONS, CURRENCIES, DEFAULT_SETTINGS, GRADERS, LANGUAGES,
+  type Binder, type Catalog, type CollectionItem, type FxRate, type ManualPrice, type Manifest, type PortfolioDay, type PriceFile, type PriceHistory, type SealedItem, type Settings, type WishlistItem,
+} from './types';
 
 type Obj = Record<string, unknown>;
 export const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -14,6 +17,10 @@ export function isIsoDate(s: string): boolean {
 export const isGrade = (n: number) => n >= 1 && n <= 10 && Number.isInteger(n * 2);
 export const isQuantity = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 1 && (n as number) <= 9999;
 
+const amount = (v: unknown): v is number => typeof v === 'number' && v >= 0 && Number.isFinite(v);
+const amountOrNull = (v: unknown): v is number | null => v === null || amount(v);
+const dateOrNull = (v: unknown): v is string | null => v === null || isIsoDate(str(v));
+
 /** Valida um item vindo de arquivo. Devolve o motivo da recusa como texto. */
 export function parseItem(v: unknown): CollectionItem | string {
   if (!isObj(v)) return 'não é um objeto';
@@ -25,8 +32,10 @@ export function parseItem(v: unknown): CollectionItem | string {
   if (!oneOf(LANGUAGES, v.language)) return 'idioma inválido';
   if (!oneOf(CURRENCIES, v.currency)) return 'moeda inválida';
   if (v.finish !== null && v.finish !== 'normal' && v.finish !== 'foil') return 'acabamento inválido';
-  if (v.pricePaid !== null && !(typeof v.pricePaid === 'number' && v.pricePaid >= 0 && Number.isFinite(v.pricePaid))) return 'preço pago inválido';
-  if (v.acquiredAt !== null && !isIsoDate(str(v.acquiredAt))) return 'data inválida';
+  if (!amountOrNull(v.pricePaid)) return 'preço pago inválido';
+  const valueBrl = v.valueBrl ?? null; // backups da Fase 1 não têm este campo
+  if (!amountOrNull(valueBrl)) return 'valor atual inválido';
+  if (!dateOrNull(v.acquiredAt)) return 'data inválida';
   const g = v.grading;
   if (g !== null && !(isObj(g) && oneOf(GRADERS, g.company) && typeof g.grade === 'number' && isGrade(g.grade))) return 'graduação inválida';
   const now = new Date().toISOString();
@@ -34,10 +43,59 @@ export function parseItem(v: unknown): CollectionItem | string {
     id: str(v.id), printingId: str(v.printingId),
     snapshot: { code: str(s.code), name: str(s.name), label: str(s.label), setCode: str(s.setCode) },
     quantity: v.quantity, language: v.language, finish: v.finish, condition: v.condition,
-    grading: g as CollectionItem['grading'], pricePaid: v.pricePaid as number | null, currency: v.currency,
-    acquiredAt: v.acquiredAt as string | null, location: str(v.location), note: str(v.note),
+    grading: g as CollectionItem['grading'], pricePaid: v.pricePaid, currency: v.currency,
+    acquiredAt: v.acquiredAt, valueBrl, location: str(v.location), note: str(v.note),
     createdAt: str(v.createdAt) || now, updatedAt: str(v.updatedAt) || now,
   };
+}
+
+export function parseSealed(v: unknown): SealedItem | string {
+  if (!isObj(v) || !str(v.id) || !str(v.productId)) return 'sem identificador';
+  if (!isObj(v.snapshot) || !str(v.snapshot.name)) return 'sem nome do produto';
+  if (!isQuantity(v.quantity)) return 'quantidade inválida';
+  if (!amountOrNull(v.pricePaid) || !oneOf(CURRENCIES, v.currency)) return 'preço pago inválido';
+  if (!dateOrNull(v.acquiredAt)) return 'data inválida';
+  const now = new Date().toISOString();
+  return {
+    id: str(v.id), productId: str(v.productId), snapshot: { name: str(v.snapshot.name), setCode: str(v.snapshot.setCode) }, quantity: v.quantity, pricePaid: v.pricePaid,
+    currency: v.currency, acquiredAt: v.acquiredAt, location: str(v.location), note: str(v.note), createdAt: str(v.createdAt) || now, updatedAt: str(v.updatedAt) || now,
+  };
+}
+
+export function parseWish(v: unknown): WishlistItem | string {
+  if (!isObj(v) || !str(v.printingId)) return 'sem identificador';
+  const s = v.snapshot;
+  if (!isObj(s) || !str(s.code) || !str(s.name)) return 'sem código ou nome da carta';
+  if (v.priority !== 1 && v.priority !== 2 && v.priority !== 3) return 'prioridade inválida';
+  if (!amountOrNull(v.targetPrice) || !oneOf(CURRENCIES, v.currency)) return 'preço-alvo inválido';
+  return {
+    printingId: str(v.printingId), snapshot: { code: str(s.code), name: str(s.name), label: str(s.label), setCode: str(s.setCode) },
+    priority: v.priority, targetPrice: v.targetPrice, currency: v.currency, note: str(v.note), createdAt: str(v.createdAt) || new Date().toISOString(),
+  };
+}
+
+export function parseBinder(v: unknown): Binder | string {
+  if (!isObj(v) || !str(v.id) || !str(v.name)) return 'sem identificador ou nome';
+  if (v.cols !== 3 && v.cols !== 4) return 'formato de página inválido';
+  if (!Array.isArray(v.slots) || !v.slots.length || v.slots.length % (v.cols * 3) !== 0) return 'número de bolsos inválido';
+  const slots: Binder['slots'] = [];
+  for (const s of v.slots as unknown[]) {
+    if (s !== null && !(isObj(s) && str(s.printingId))) return 'bolso inválido';
+    slots.push(s === null ? null : { printingId: str(s.printingId), code: str(s.code), name: str(s.name) });
+  }
+  const now = new Date().toISOString();
+  return { id: str(v.id), name: str(v.name), cols: v.cols, slots, createdAt: str(v.createdAt) || now, updatedAt: str(v.updatedAt) || now };
+}
+
+export function parseManual(v: unknown): ManualPrice | string {
+  if (!isObj(v) || !str(v.id) || !amount(v.brl)) return 'preço informado inválido';
+  return { id: str(v.id), brl: v.brl, updatedAt: str(v.updatedAt) || new Date().toISOString() };
+}
+
+export function parseDay(v: unknown): PortfolioDay | string {
+  if (!isObj(v) || !isIsoDate(str(v.date))) return 'data inválida';
+  if (!amountOrNull(v.brl) || !amountOrNull(v.usd) || !amountOrNull(v.costBrl) || !amountOrNull(v.costUsd) || !amount(v.copies)) return 'valor inválido';
+  return { date: str(v.date), brl: v.brl, usd: v.usd, costBrl: v.costBrl, costUsd: v.costUsd, copies: v.copies };
 }
 
 export function parseSettings(v: unknown): Settings {
@@ -68,3 +126,10 @@ export function assertCatalog(v: unknown): asserts v is Catalog {
 export function assertPrices(v: unknown): asserts v is PriceFile {
   if (!isObj(v) || v.schema !== 1 || !isObj(v.values)) throw new Error('Preços em formato desconhecido');
 }
+
+export function assertHistory(v: unknown): asserts v is PriceHistory {
+  if (!isObj(v) || v.schema !== 1 || !Array.isArray(v.dates) || !Array.isArray(v.usdBrl) || !isObj(v.values)) throw new Error('Histórico de preços em formato desconhecido');
+}
+
+/** Câmbio absurdo ou malformado é tratado como ausente. */
+export const isFx = (v: unknown): v is FxRate => isObj(v) && typeof v.usdBrl === 'number' && v.usdBrl > 0.5 && v.usdBrl < 100 && isIsoDate(str(v.date));

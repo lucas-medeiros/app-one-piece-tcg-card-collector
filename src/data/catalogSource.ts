@@ -1,11 +1,13 @@
-import type { Catalog, Manifest, PriceFile } from '../domain/types';
-import { assertCatalog, assertManifest, assertPrices } from '../domain/validate';
+import type { Catalog, Manifest, PriceFile, PriceHistory } from '../domain/types';
+import { assertCatalog, assertHistory, assertManifest, assertPrices } from '../domain/validate';
 
 /** Única porta de entrada do catálogo no app. Trocar de fonte é escrever outra implementação desta interface. */
 export interface CatalogSource {
   manifest(): Promise<Manifest>;
   catalog(m: Manifest): Promise<Catalog>;
   prices(m: Manifest): Promise<PriceFile>;
+  /** Só é chamado quando o manifesto anuncia um histórico. */
+  history(m: Manifest): Promise<PriceHistory>;
 }
 
 /** Lê os JSON estáticos gerados por scripts/catalog/build.ts e publicados junto com o app. */
@@ -30,6 +32,11 @@ export class StaticCatalogSource implements CatalogSource {
   async prices(m: Manifest) {
     const v = await this.json(`${m.prices.file}?v=${m.prices.hash}`);
     assertPrices(v);
+    return v;
+  }
+  async history(m: Manifest) {
+    const v = await this.json(`${m.history!.file}?v=${m.history!.hash}`);
+    assertHistory(v);
     return v;
   }
 }

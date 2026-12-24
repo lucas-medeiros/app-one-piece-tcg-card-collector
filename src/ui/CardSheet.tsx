@@ -1,14 +1,18 @@
 import { useMemo, useState } from 'react';
 import { imageUrl, type Entry } from '../domain/catalogIndex';
-import { formatMoney, priceOf, toPreferred } from '../domain/money';
-import { repo, useApp } from '../data/store';
+import { priceSeries } from '../domain/value';
+import { repo, useApp, useHistoryFile } from '../data/store';
 import { CardImage } from './CardGrid';
 import { Sheet } from './Sheet';
 import { Icon } from './Icon';
-import { COLOR, date, TYPE, VARIANT } from './labels';
+import { COLOR, date, PRIORITY, TYPE, VARIANT, wishTarget } from './labels';
 import { LotEditor, lotSummary } from './LotForm';
-import { toast } from './bits';
+import { Segmented, toast } from './bits';
+import { LineChart } from './LineChart';
+import { ManualPrice } from './ManualPrice';
 import { useCardParam } from './useCardParam';
+import { useMoney } from './useMoney';
+import { WishForm } from './WishForm';
 
 export function CardSheet() {
   const { id, close, swap } = useCardParam();
@@ -39,8 +43,10 @@ function Detail({ entry, onClose, onSwap }: { entry: Entry; onClose: () => void;
         <div className="detail-art"><CardImage eager src={imageUrl(index.catalog, p, 'large')} name={c.name} code={c.code} /></div>
         <div className="detail-info">
           <p className="detail-id"><b>{c.numbered ? c.code : 'Sem código impresso'}</b> {p.label || VARIANT[p.kind]}<br /><span>{set.code} {set.name}, {date(set.releaseDate)}</span></p>
-          <PriceLine entry={entry} />
+          <PriceLine key={`p${p.id}`} entry={entry} />
           <Lots key={p.id} entry={entry} />
+          <Wish key={`w${p.id}`} entry={entry} />
+          <PastPrices key={`h${p.id}`} entry={entry} />
           {variants.length > 1 && <section>
             <h3>{variants.length} variantes deste código</h3>
             <ul className="variants">{variants.map((v) => <VariantButton key={v.printing.id} entry={v} active={v === entry} onPick={onSwap} />)}</ul>
@@ -57,39 +63,63 @@ function Detail({ entry, onClose, onSwap }: { entry: Entry; onClose: () => void;
   );
 }
 
-export function useMoney() {
-  const { stored, settings } = useApp();
-  return (id: string, finish: 'normal' | 'foil' | null = null) => {
-    const usd = priceOf(stored.prices, id, finish);
-    if (usd === null) return null;
-    const m = toPreferred(usd, settings.currency, settings.usdBrl);
-    return { main: formatMoney(m.value, m.currency), usd: m.currency === 'USD' ? null : formatMoney(usd, 'USD') };
-  };
-}
-
 function PriceLine({ entry }: { entry: Entry }) {
-  const { stored, settings } = useApp();
-  const money = useMoney();
+  const { stored, pricing, settings } = useApp();
+  const { priceOf, fx, fixedRate } = useMoney();
   const { id, finishes } = entry.printing;
-  const rows = finishes.length > 1 ? finishes.map((f) => [f === 'foil' ? 'Foil' : 'Normal', money(id, f)] as const) : [['', money(id)] as const];
-  if (rows.every(([, m]) => !m)) return <p className="price none">Sem preço de mercado na fonte.</p>;
+  const manual = pricing.manual.has(id);
+  const rows = finishes.length > 1 && !manual ? finishes.map((f) => [f === 'foil' ? 'Foil' : 'Normal', priceOf(id, f)] as const) : [['', priceOf(id)] as const];
+  const none = rows.every(([, m]) => !m);
   return (
     <div className="price">
-      {rows.map(([k, m]) => m && <p key={k}><b>{m.main}</b> {k} {m.usd && <span>({m.usd})</span>}</p>)}
-      <small>{stored.prices.source}, {date(stored.prices.updatedAt)}. Vale para a versão em inglês, sem distinguir condição.
-        {settings.currency === 'BRL' && !settings.usdBrl && ' Informe o câmbio em Ajustes para ver em reais.'}</small>
+      {none ? <p className="none">Sem preço de mercado na fonte.</p> : rows.map(([k, m]) => m && <p key={k}><b>{m.text}</b> {k} {m.usd && <span>({m.usd})</span>}</p>)}
+      {manual ? <small>Preço informado por você.</small> : !none && <small>
+        {stored.prices.source}, {date(stored.prices.updatedAt)}. Vale para a versão em inglês, sem distinguir condição.
+        {pricing.currency === 'BRL' && (fixedRate ? ' Câmbio informado por você.' : fx && ` Câmbio de ${date(fx.date)} (${fx.source}).`)}
+        {settings.currency === 'BRL' && !pricing.rate && ' Sem câmbio disponível: informe um em Ajustes para ver em reais.'}</small>}
+      <ManualPrice id={id} />
     </div>
+  );
+}
+
+function PastPrices({ entry }: { entry: Entry }) {
+  const { pricing } = useApp();
+  const { format, axis, fixedRate } = useMoney();
+  const history = useHistoryFile();
+  const { id, finishes } = entry.printing;
+  const [finish, setFinish] = useState(finishes[0] ?? null);
+  const points = useMemo(() => (history ? priceSeries(pricing, history, id, finish, fixedRate) : []), [history, pricing, id, finish, fixedRate]);
+  if (points.length < 2) return null;
+  return (
+    <section>
+      <h3>Preço de mercado no último ano</h3>
+      {finishes.length > 1 && <Segmented label="Acabamento" value={finish!} options={finishes.map((f) => [f, f === 'foil' ? 'Foil' : 'Normal'] as const)} onChange={setFinish} />}
+      <LineChart points={points} label="Preço de mercado" format={format} axis={axis} />
+    </section>
+  );
+}
+
+function Wish({ entry }: { entry: Entry }) {
+  const { wishlist, hits } = useApp();
+  const [open, setOpen] = useState(false);
+  const w = wishlist.find((x) => x.printingId === entry.printing.id);
+  if (open) return <section><h3>Desejo</h3><WishForm entry={entry} onDone={() => setOpen(false)} /></section>;
+  return (
+    <section>
+      {w ? <button type="button" className="lot" onClick={() => setOpen(true)}><Icon name="heart" /><span>Na lista de desejos, prioridade {PRIORITY[w.priority].toLowerCase()}<small>{wishTarget(w, hits.has(w.printingId))}</small></span><u>Editar</u></button>
+        : <button type="button" className="btn" onClick={() => setOpen(true)}><Icon name="heart" />Quero esta carta</button>}
+    </section>
   );
 }
 
 function VariantButton({ entry, active, onPick }: { entry: Entry; active: boolean; onPick: (id: string) => void }) {
   const { index, owned } = useApp();
-  const money = useMoney()(entry.printing.id);
+  const money = useMoney().priceOf(entry.printing.id);
   const n = owned.get(entry.printing.id)?.total ?? 0;
   return (
     <li><button type="button" aria-current={active} onClick={() => onPick(entry.printing.id)}>
       <span className="variant-art"><CardImage src={imageUrl(index.catalog, entry.printing, 'small')} name={entry.card.name} code={entry.card.code} />{n > 0 && <em>{n}</em>}</span>
-      <span>{entry.printing.label || VARIANT[entry.printing.kind]}</span><small>{entry.set.code}</small><small>{money?.main ?? 'Sem preço'}</small>
+      <span>{entry.printing.label || VARIANT[entry.printing.kind]}</span><small>{entry.set.code}</small><small>{money?.text ?? 'Sem preço'}</small>
     </button></li>
   );
 }

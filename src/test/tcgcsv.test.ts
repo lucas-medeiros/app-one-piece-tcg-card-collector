@@ -57,5 +57,6 @@ it('normaliza produtos: separa selados, junta variantes e guarda preço por acab
   ]);
   expect(catalog.cards[0]).toMatchObject({ colors: ['Blue', 'Red'], power: 0, counter: null });
   expect(catalog.cards.find((c) => c.code === 'OP91-002')!.power).toBeNull();
-  expect(prices.values).toEqual({ 'tcg:1': { normal: 1, foil: 2 } });
+  expect(catalog.sealed).toEqual([{ id: 'tcg:4', name: 'Caixa de boosters', setId: 'tcg:1', kind: 'other', imageId: '4' }]);
+  expect(prices.values).toEqual({ 'tcg:1': { normal: 1, foil: 2 }, 'tcg:4': { normal: 99 } });
 });

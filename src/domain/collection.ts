@@ -2,10 +2,10 @@ import type { CollectionItem, Settings } from './types';
 import type { Entry } from './catalogIndex';
 
 export type ItemDetails = Pick<CollectionItem,
-  'quantity' | 'language' | 'finish' | 'condition' | 'grading' | 'pricePaid' | 'currency' | 'acquiredAt' | 'location' | 'note'>;
+  'quantity' | 'language' | 'finish' | 'condition' | 'grading' | 'pricePaid' | 'currency' | 'acquiredAt' | 'valueBrl' | 'location' | 'note'>;
 
 export const PLAIN: ItemDetails = {
-  quantity: 1, language: 'EN', finish: null, condition: 'NM', grading: null, pricePaid: null, currency: 'BRL', acquiredAt: null, location: '', note: '',
+  quantity: 1, language: 'EN', finish: null, condition: 'NM', grading: null, pricePaid: null, currency: 'BRL', acquiredAt: null, valueBrl: null, location: '', note: '',
 };
 
 export const snapshotOf = (e: Entry): CollectionItem['snapshot'] =>
@@ -18,7 +18,7 @@ export function newItem(e: Entry, details: Partial<ItemDetails> = {}, now = new 
 /** Lote "simples": sem nenhum detalhe preenchido. É nele que o toque rápido soma e subtrai. */
 export const isPlain = (i: CollectionItem) =>
   i.language === PLAIN.language && i.finish === null && i.condition === PLAIN.condition && i.grading === null &&
-  i.pricePaid === null && i.acquiredAt === null && i.location === '' && i.note === '';
+  i.pricePaid === null && i.acquiredAt === null && i.valueBrl === null && i.location === '' && i.note === '';
 
 export interface Owned { total: number; ungraded: number; lots: CollectionItem[] }
 

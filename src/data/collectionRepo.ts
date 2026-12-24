@@ -1,5 +1,6 @@
+import type { Table } from 'dexie';
 import type { CollectionDb } from './db';
-import { DEFAULT_SETTINGS, type CollectionItem, type Settings } from '../domain/types';
+import { DEFAULT_SETTINGS, type Binder, type PortfolioDay, type SealedItem, type Settings, type UserData, type WishlistItem } from '../domain/types';
 import type { Entry } from '../domain/catalogIndex';
 import { isPlain, newItem, type ItemDetails } from '../domain/collection';
 import { parseSettings } from '../domain/validate';
@@ -40,12 +41,55 @@ export class CollectionRepo {
       }
     });
 
-  /** merge: atualiza lotes de mesmo id e acrescenta os novos. replace: troca a coleção inteira. Tudo ou nada. */
-  importItems = (items: CollectionItem[], mode: 'merge' | 'replace') =>
-    this.db.transaction('rw', this.db.items, async () => {
-      if (mode === 'replace') await this.db.items.clear();
-      await this.db.items.bulkPut(items);
+  sealed = () => this.db.sealed.toArray();
+  saveSealed = (i: SealedItem) => this.db.sealed.put({ ...i, updatedAt: new Date().toISOString() });
+  removeSealed = (id: string) => this.db.sealed.delete(id);
+
+  wishlist = () => this.db.wishlist.toArray();
+  saveWish = (w: WishlistItem) => this.db.wishlist.put(w);
+  removeWish = (printingId: string) => this.db.wishlist.delete(printingId);
+
+  binders = () => this.db.binders.toArray();
+  saveBinder = (b: Binder) => this.db.binders.put({ ...b, updatedAt: new Date().toISOString() });
+  /** Lê e grava na mesma transação: toques seguidos numa pasta não se perdem. */
+  editBinder = (id: string, change: (b: Binder) => Binder) =>
+    this.db.transaction('rw', this.db.binders, async () => {
+      const b = await this.db.binders.get(id);
+      if (b) await this.saveBinder(change(b));
     });
+  removeBinder = (id: string) => this.db.binders.delete(id);
+
+  manual = () => this.db.manual.toArray();
+  /** null volta ao preço de mercado. */
+  setManual = (id: string, brl: number | null) =>
+    brl === null ? this.db.manual.delete(id) : this.db.manual.put({ id, brl, updatedAt: new Date().toISOString() });
+
+  days = () => this.db.days.orderBy('date').toArray();
+  /** Um retrato por dia: o último do dia fica. */
+  saveDay = (d: PortfolioDay) => this.db.days.put(d);
+
+  exportAll = async (): Promise<UserData> => {
+    const [items, sealed, wishlist, binders, manual, days] = await Promise.all([this.all(), this.sealed(), this.wishlist(), this.binders(), this.manual(), this.days()]);
+    return { items, sealed, wishlist, binders, manual, days };
+  };
+
+  /** merge: atualiza registros de mesmo id e acrescenta os novos. replace: troca as listas que vieram. O que não veio fica como está. Tudo ou nada. */
+  importData = (data: Partial<UserData>, mode: 'merge' | 'replace') => {
+    const { items, sealed, wishlist, binders, manual, days } = this.db;
+    return this.db.transaction('rw', [items, sealed, wishlist, binders, manual, days], async () => {
+      const put = async <T>(table: Table<T, string>, rows: T[] | undefined) => {
+        if (!rows) return;
+        if (mode === 'replace') await table.clear();
+        await table.bulkPut(rows);
+      };
+      await put(items, data.items);
+      await put(sealed, data.sealed);
+      await put(wishlist, data.wishlist);
+      await put(binders, data.binders);
+      await put(manual, data.manual);
+      await put(days, data.days);
+    });
+  };
 
   settings = async (): Promise<Settings> => parseSettings((await this.db.settings.get('user')) ?? DEFAULT_SETTINGS);
   saveSettings = (patch: Partial<Settings>) =>

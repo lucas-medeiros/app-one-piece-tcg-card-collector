@@ -4,7 +4,7 @@ import { basicProgress, masterProgress, missingText } from '../domain/progress';
 import { groupOwned, isPlain, newItem, spareCopies } from '../domain/collection';
 import { parseBulk } from '../domain/bulk';
 import { applyFilters, NO_FILTERS, type Filters } from '../domain/filters';
-import { parseDecimal, priceOf, toPreferred } from '../domain/money';
+import { formatAxis, parseDecimal, priceOf } from '../domain/money';
 import { parseCode } from '../domain/text';
 import { sampleCatalog, samplePrices } from './sample';
 
@@ -112,9 +112,12 @@ describe('valores', () => {
     expect(priceOf(samplePrices, 'x:102')).toBe(20);
     expect(priceOf(samplePrices, 'x:104')).toBeNull();
   });
-  it('sem câmbio não finge real', () => {
-    expect(toPreferred(10, 'BRL', null)).toEqual({ value: 10, currency: 'USD' });
-    expect(toPreferred(10, 'BRL', 5.5)).toEqual({ value: 55, currency: 'BRL' });
+  it('rótulos de eixo nunca se repetem', () => {
+    const f = (t: number[]) => formatAxis(t, 'BRL').map((x) => x.replace(/\s/g, ' '));
+    expect(f([11500, 12000, 12500])).toEqual(['R$ 11,5 mil', 'R$ 12 mil', 'R$ 12,5 mil']);
+    expect(f([12000, 12250, 12500])).toEqual(['R$ 12 mil', 'R$ 12,25 mil', 'R$ 12,5 mil']);
+    expect(f([0, 20, 40])).toEqual(['R$ 0', 'R$ 20', 'R$ 40']);
+    expect(f([0, 0.5, 1])).toEqual(['R$ 0,00', 'R$ 0,50', 'R$ 1,00']);
   });
   it.each([['1.234,56', 1234.56], ['12,5', 12.5], ['12.50', 12.5], ['1.234', 1234], ['R$ 10', 10], ['abc', null], ['-3', null], ['', null]])('decimal %s', (s, n) => expect(parseDecimal(s)).toBe(n));
 });

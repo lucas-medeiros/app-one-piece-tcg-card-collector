@@ -3,18 +3,22 @@ import './styles.css';
 import { StrictMode, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HashRouter, NavLink, Route, Routes, useLocation } from 'react-router';
-import { AppProvider } from './data/store';
+import { AppProvider, useApp } from './data/store';
+import { BinderPage, BindersPage } from './pages/BindersPage';
 import { BulkPage } from './pages/BulkPage';
 import { CollectionPage } from './pages/CollectionPage';
+import { SealedPage } from './pages/SealedPage';
 import { SearchPage } from './pages/SearchPage';
 import { DonPage, SetPage } from './pages/SetPage';
 import { SetsPage } from './pages/SetsPage';
 import { SettingsPage } from './pages/SettingsPage';
+import { ValuePage } from './pages/ValuePage';
+import { WishlistPage } from './pages/WishlistPage';
 import { Toaster } from './ui/bits';
 import { CardSheet } from './ui/CardSheet';
 import { Icon } from './ui/Icon';
 
-const NAV = [['/', 'Sets', 'sets'], ['/cartas', 'Cartas', 'search'], ['/colecao', 'Coleção', 'collection'], ['/ajustes', 'Ajustes', 'settings']] as const;
+const NAV = [['/', 'Sets', 'sets'], ['/cartas', 'Cartas', 'search'], ['/colecao', 'Coleção', 'collection'], ['/valor', 'Valor', 'value'], ['/ajustes', 'Ajustes', 'settings']] as const;
 
 /** Cada tela volta à posição em que foi deixada; abrir uma carta não conta como troca de tela. */
 const positions = new Map<string, number>();
@@ -31,11 +35,12 @@ function useScrollMemory() {
 function Shell() {
   useScrollMemory();
   const { pathname } = useLocation();
+  const { hits } = useApp();
   return (
     <>
       <nav className="nav" aria-label="Principal">{NAV.map(([to, text, icon]) => {
-        const inside = (to === '/' && /^\/(sets|don)/.test(pathname)) || (to === '/colecao' && pathname === '/lote');
-        return <NavLink key={to} to={to} end className={({ isActive }) => (isActive || inside ? 'on' : '')}><Icon name={icon} />{text}</NavLink>;
+        const inside = (to === '/' && /^\/(sets|don)/.test(pathname)) || (to === '/colecao' && /^\/(lote|pastas|selados|desejos)/.test(pathname));
+        return <NavLink key={to} to={to} end className={({ isActive }) => (isActive || inside ? 'on' : '')}><span className="nav-icon"><Icon name={icon} />{to === '/colecao' && hits.size > 0 && <i />}</span>{text}{to === '/colecao' && hits.size > 0 && <span className="sr">, desejo no preço-alvo</span>}</NavLink>;
       })}</nav>
       <Routes>
         <Route path="/" element={<SetsPage />} />
@@ -44,6 +49,11 @@ function Shell() {
         <Route path="/cartas" element={<SearchPage />} />
         <Route path="/colecao" element={<CollectionPage />} />
         <Route path="/lote" element={<BulkPage />} />
+        <Route path="/pastas" element={<BindersPage />} />
+        <Route path="/pastas/:id" element={<BinderPage />} />
+        <Route path="/selados" element={<SealedPage />} />
+        <Route path="/desejos" element={<WishlistPage />} />
+        <Route path="/valor" element={<ValuePage />} />
         <Route path="/ajustes" element={<SettingsPage />} />
         <Route path="*" element={<SetsPage />} />
       </Routes>

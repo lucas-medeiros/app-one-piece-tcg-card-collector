@@ -3,14 +3,15 @@ import { indexCatalog } from '../domain/catalogIndex';
 import { newItem } from '../domain/collection';
 import { fromCsv, parseCsv, toCsv } from '../domain/csv';
 import { createBackup, parseBackup } from '../domain/backup';
-import { DEFAULT_SETTINGS } from '../domain/types';
+import { newBinder } from '../domain/binder';
+import { DEFAULT_SETTINGS, type UserData } from '../domain/types';
 import { sampleCatalog } from './sample';
 
 const ix = indexCatalog(sampleCatalog);
 const NOW = '2099-03-01T12:00:00.000Z';
 const items = [
   newItem(ix.byId.get('x:102')!, {
-    quantity: 2, language: 'JP', finish: 'foil', condition: 'LP', grading: { company: 'BGS', grade: 9.5 }, pricePaid: 1234.5, currency: 'USD',
+    quantity: 2, valueBrl: 900.25, language: 'JP', finish: 'foil', condition: 'LP', grading: { company: 'BGS', grade: 9.5 }, pricePaid: 1234.5, currency: 'USD',
     acquiredAt: '2099-02-28', location: 'Pasta "A"; página 3', note: 'linha 1\nlinha 2, fim',
   }, NOW, 'lote-1'),
   newItem(ix.byId.get('x:103')!, {}, NOW, 'lote-2'),
@@ -51,14 +52,34 @@ describe('CSV', () => {
 
 describe('backup JSON', () => {
   const settings = { ...DEFAULT_SETTINGS, usdBrl: 5.4 };
-  const json = JSON.stringify(createBackup(items, settings, NOW));
+  const data: UserData = {
+    items,
+    sealed: [{ id: 's1', productId: 'x:301', snapshot: { name: 'Caixa Fictícia', setCode: 'OP91' }, quantity: 2, pricePaid: 700, currency: 'BRL', acquiredAt: '2099-01-05', location: 'Armário', note: '', createdAt: NOW, updatedAt: NOW }],
+    wishlist: [{ printingId: 'x:104', snapshot: { code: 'OP91-003', name: 'Golpe Inventado', label: '', setCode: 'OP91' }, priority: 1, targetPrice: 12.5, currency: 'BRL', note: '', createdAt: NOW }],
+    binders: [{ ...newBinder('Pasta', 4, NOW, 'b1'), slots: [{ printingId: 'x:101', code: 'OP91-001', name: 'Capitã Fictícia' }, ...Array<null>(11).fill(null)] }],
+    manual: [{ id: 'x:101', brl: 30, updatedAt: NOW }],
+    days: [{ date: '2099-02-28', brl: 100, usd: 20, costBrl: 50, costUsd: 10, copies: 3 }],
+  };
+  const json = JSON.stringify(createBackup(data, settings, NOW));
   it('ida e volta preserva tudo', () => {
-    expect(parseBackup(json)).toEqual({ app: 'conves', format: 1, exportedAt: NOW, items, settings });
+    expect(parseBackup(json)).toEqual({ exportedAt: NOW, settings, data });
+  });
+  it('lê backup da Fase 1 sem inventar listas vazias', () => {
+    const old = JSON.stringify({ app: 'conves', format: 1, exportedAt: NOW, settings, items: items.map((i) => ({ ...i, valueBrl: undefined })) });
+    expect(parseBackup(old).data).toEqual({ items: items.map((i) => ({ ...i, valueBrl: null })) });
+  });
+  it.each([
+    ['selados', '"productId":"x:301"', '"productId":""'], ['desejos', '"priority":1', '"priority":9'], ['pastas', '"cols":4', '"cols":5'],
+    ['preços informados', '"brl":30', '"brl":-30'], ['retratos diários', '"date":"2099-02-28"', '"date":"2099-02-30"'],
+  ])('recusa %s corrompidos', (what, from, to) => {
+    const bad = json.replace(from, to);
+    expect(bad).not.toBe(json);
+    expect(() => parseBackup(bad)).toThrow(new RegExp(what));
   });
   it('recusa arquivos inválidos, de outro app ou de versão futura', () => {
     expect(() => parseBackup('{')).toThrow(/JSON/);
     expect(() => parseBackup('{"app":"outro"}')).toThrow(/não é um backup/);
-    expect(() => parseBackup(json.replace('"format":1', '"format":2'))).toThrow(/mais nova/);
+    expect(() => parseBackup(json.replace('"format":2', '"format":3'))).toThrow(/mais nova/);
   });
   it('recusa o arquivo inteiro quando um item está corrompido ou repetido', () => {
     expect(() => parseBackup(json.replace('"quantity":2', '"quantity":-2'))).toThrow(/Item 1.*quantidade/);

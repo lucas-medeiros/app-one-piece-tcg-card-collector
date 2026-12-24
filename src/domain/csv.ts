@@ -6,7 +6,7 @@ import { isGrade, isIsoDate, isQuantity } from './validate';
 import { fold, parseCode } from './text';
 
 const COLUMNS = ['id_lote', 'id_impressao', 'codigo', 'nome', 'set', 'variante', 'quantidade', 'idioma', 'acabamento', 'condicao',
-  'graduadora', 'nota', 'preco_pago', 'moeda', 'data', 'local', 'observacao'] as const;
+  'graduadora', 'nota', 'preco_pago', 'moeda', 'data', 'local', 'observacao', 'valor_atual_brl'] as const;
 
 const quote = (s: string) => (/[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
@@ -16,6 +16,7 @@ export function toCsv(items: CollectionItem[]): string {
     i.id, i.printingId, i.snapshot.code, i.snapshot.name, i.snapshot.setCode, i.snapshot.label, String(i.quantity), i.language, i.finish ?? '', i.condition,
     i.grading?.company ?? '', i.grading ? String(i.grading.grade).replace('.', ',') : '',
     i.pricePaid === null ? '' : String(i.pricePaid).replace('.', ','), i.currency, i.acquiredAt ?? '', i.location, i.note,
+    i.valueBrl === null ? '' : String(i.valueBrl).replace('.', ','),
   ]);
   return `\uFEFF${[COLUMNS as readonly string[], ...rows].map((r) => r.map(quote).join(';')).join('\r\n')}\r\n`;
 }
@@ -108,6 +109,8 @@ function parseDetails(get: (k: (typeof COLUMNS)[number]) => string): ItemDetails
   if (f !== '' && f !== 'normal' && f !== 'foil') return `Acabamento inválido: "${get('acabamento')}"`;
   const pricePaid = get('preco_pago') === '' ? null : parseDecimal(get('preco_pago'));
   if (get('preco_pago') !== '' && pricePaid === null) return `Preço pago inválido: "${get('preco_pago')}"`;
+  const valueBrl = get('valor_atual_brl') === '' ? null : parseDecimal(get('valor_atual_brl'));
+  if (get('valor_atual_brl') !== '' && valueBrl === null) return `Valor atual inválido: "${get('valor_atual_brl')}"`;
   const br = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(get('data'));
   const date = br ? `${br[3]}-${br[2]}-${br[1]}` : get('data');
   if (date !== '' && !isIsoDate(date)) return `Data inválida: "${get('data')}"`;
@@ -118,5 +121,5 @@ function parseDetails(get: (k: (typeof COLUMNS)[number]) => string): ItemDetails
     if (!company || grade === null || !isGrade(grade)) return `Graduação inválida: "${get('graduadora')} ${get('nota')}"`;
     grading = { company, grade };
   }
-  return { quantity, language, condition, currency, finish: f === '' ? null : f, pricePaid, acquiredAt: date || null, grading, location: get('local'), note: get('observacao') };
+  return { quantity, language, condition, currency, finish: f === '' ? null : f, pricePaid, acquiredAt: date || null, grading, valueBrl, location: get('local'), note: get('observacao') };
 }

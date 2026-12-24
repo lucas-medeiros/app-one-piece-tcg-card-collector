@@ -10,6 +10,7 @@ import { CardGrid } from '../ui/CardGrid';
 import { Icon } from '../ui/Icon';
 import { plural } from '../ui/labels';
 import { TextSheet } from '../ui/TextSheet';
+import { CollectionNav } from '../ui/Subnav';
 import { useCardParam } from '../ui/useCardParam';
 
 type View = 'all' | 'repeated' | 'trade';
@@ -31,7 +32,7 @@ export function CollectionPage() {
   const spares = lists.trade.reduce((n, e) => n + spare(e), 0);
 
   if (!items.length) return (
-    <main className="page"><header className="top"><h1>Coleção</h1></header>
+    <main className="page"><header className="top"><h1>Coleção</h1><CollectionNav /></header>
       <Empty title="Sua coleção está vazia"><p>Marque cartas direto na grade de um set, ou digite uma lista de códigos de uma vez.</p>
         <div className="actions"><Link className="btn primary" to="/lote">Digitar códigos</Link><Link className="btn" to="/">Escolher um set</Link></div></Empty>
     </main>
@@ -40,6 +41,7 @@ export function CollectionPage() {
     <main className="page">
       <header className="top">
         <h1>Coleção</h1>
+        <CollectionNav />
         <p className="tally"><b>{plural(copies, 'carta', 'cartas')}</b>, {plural(ownedIds.size, 'impressão diferente', 'impressões diferentes')}</p>
         <Segmented label="Mostrar" value={view} options={[['all', 'Todas'], ['repeated', `Repetidas (${lists.repeated.length})`], ['trade', `Troca (${lists.trade.length})`]]} onChange={setView} />
         <div className="search"><label><Icon name="search" /><input type="search" placeholder="Buscar na coleção" aria-label="Buscar na coleção" value={query} onChange={(e) => setQuery(e.target.value)} /></label>

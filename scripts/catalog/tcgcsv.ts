@@ -5,11 +5,11 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import corrections from './corrections.json' with { type: 'json' };
-import type { Card, CardSet, CardType, Catalog, Finish, PriceFile, Printing, SetKind, VariantKind } from '../../src/domain/types';
+import type { Card, CardSet, CardType, Catalog, Finish, PriceFile, Printing, SealedKind, SealedProduct, SetKind, VariantKind } from '../../src/domain/types';
 
 const BASE = 'https://tcgcsv.com';
 const CATEGORY = `${BASE}/tcgplayer/68`;
-const HEADERS = { 'User-Agent': 'ConvesCatalogBuilder/1.0.0', Accept: 'application/json' };
+export const HEADERS = { 'User-Agent': 'ConvesCatalogBuilder/1.0.0', Accept: 'application/json' };
 
 export interface Group { groupId: number; name: string; abbreviation: string; publishedOn: string }
 export interface Product {
@@ -113,24 +113,48 @@ export function keywordsOf(text: string): string[] {
 const list = (s: string | undefined) => (s ?? '').split(';').map((x) => x.trim()).filter(Boolean);
 const int = (s: string | undefined) => (s !== undefined && /^\d+$/.test(s) ? Number(s) : null);
 
+const finishOf = (p: Price): Finish | null => (p.subTypeName === 'Foil' ? 'foil' : p.subTypeName === 'Normal' ? 'normal' : null);
+
+export function priceValues(rows: Price[]): PriceFile['values'] {
+  const values: PriceFile['values'] = {};
+  for (const p of rows) {
+    const finish = finishOf(p);
+    if (finish && p.marketPrice !== null && p.marketPrice > 0) (values[`tcg:${p.productId}`] ??= {})[finish] = p.marketPrice;
+  }
+  return values;
+}
+
+export function sealedKind(name: string): SealedKind {
+  if (/\b(?:Box|Display|Vol\. \d+) Case\b/i.test(name)) return 'case';
+  if (/\bPack\b/i.test(name) && !/\b(?:Display|Set)\b/i.test(name)) return 'pack';
+  if (/\b(?:Booster Box|Display)\b|^Extra Booster:.* Box$/i.test(name)) return 'box';
+  if (/\b(?:Starter|Ultra) Decks?\b/i.test(name)) return 'deck';
+  return 'other';
+}
+
 export function normalize(raw: Raw): { catalog: Catalog; prices: PriceFile } {
   const sets = new Map(raw.groups.map((g) => [g.groupId, toSet(g)]));
-  const values: PriceFile['values'] = {};
+  const values = priceValues(raw.prices);
   const finishes = new Map<number, Finish[]>();
   for (const p of raw.prices) {
-    const finish = p.subTypeName === 'Foil' ? 'foil' : p.subTypeName === 'Normal' ? 'normal' : null;
+    const finish = finishOf(p);
     if (!finish) continue;
     const known = finishes.get(p.productId) ?? [];
     finishes.set(p.productId, finish === 'normal' ? [finish, ...known] : [...known, finish]);
-    if (p.marketPrice !== null && p.marketPrice > 0) (values[`tcg:${p.productId}`] ??= {})[finish] = p.marketPrice;
   }
 
   const cards = new Map<string, { card: Card; score: number }>();
   const printings: Printing[] = [];
+  const sealed: SealedProduct[] = [];
   for (const p of raw.products) {
     const x = Object.fromEntries((p.extendedData ?? []).map((e) => [e.name, e.value])) as Record<string, string | undefined>;
     const set = sets.get(p.groupId);
-    if (!x.Rarity || !set) continue; // produto selado
+    if (!set) continue;
+    const imageId = p.imageCount === 0 ? null : String(p.productId);
+    if (!x.Rarity) {
+      sealed.push({ id: `tcg:${p.productId}`, name: p.name.trim(), setId: set.id, kind: sealedKind(p.name), imageId });
+      continue;
+    }
     const don = x.Rarity === 'DON!!' || x.CardType === 'DON!!' || p.name.startsWith('DON!!');
     const numbered = !don && /^(?:(?:OP|EB|ST|PRB)\d{2}|P)-\d{3}$/.test(x.Number ?? '');
     const { name, label } = splitName(p.name);
@@ -152,16 +176,16 @@ export function normalize(raw: Raw): { catalog: Catalog; prices: PriceFile } {
     if (!current || score > current.score) cards.set(code, { card, score });
     printings.push({
       id: `tcg:${p.productId}`, cardCode: code, setId: set.id, kind, label, rarity: don ? 'DON!!' : x.Rarity,
-      finishes: finishes.get(p.productId) ?? [], imageId: p.imageCount === 0 ? null : String(p.productId), externalIds: { tcgplayer: p.productId },
+      finishes: finishes.get(p.productId) ?? [], imageId, externalIds: { tcgplayer: p.productId },
     });
   }
-  const known = new Set(printings.map((p) => p.id));
-  for (const id of Object.keys(values)) if (!known.has(id)) delete values[id]; // selados entram na Fase 2
+  const known = new Set([...printings, ...sealed].map((p) => p.id));
+  for (const id of Object.keys(values)) if (!known.has(id)) delete values[id];
   const cdn = 'https://tcgplayer-cdn.tcgplayer.com/product/{id}_';
   return {
     catalog: {
       schema: 1, sets: [...sets.values()].sort((a, b) => b.releaseDate.localeCompare(a.releaseDate) || a.code.localeCompare(b.code)),
-      cards: [...cards.values()].map(({ card }) => ({ ...card, ...(corrections as Record<string, Partial<Card>>)[card.code] })), printings,
+      cards: [...cards.values()].map(({ card }) => ({ ...card, ...(corrections as Record<string, Partial<Card>>)[card.code] })), printings, sealed,
       images: { small: `${cdn}200w.jpg`, medium: `${cdn}400w.jpg`, large: `${cdn}in_1000x1000.jpg` },
     },
     prices: { schema: 1, source: 'TCGplayer (market price) via TCGCSV', updatedAt: raw.updatedAt, currency: 'USD', values },

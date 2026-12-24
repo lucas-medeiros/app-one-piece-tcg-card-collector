@@ -7,11 +7,6 @@ export function priceOf(prices: PriceFile | null, printingId: string, finish: Fi
   return (finish ? v[finish] : undefined) ?? v.normal ?? v.foil ?? null;
 }
 
-/** Converte para a moeda preferida; sem câmbio informado, devolve em dólar em vez de inventar um valor. */
-export function toPreferred(usd: number, currency: Currency, usdBrl: number | null): { value: number; currency: Currency } {
-  return currency === 'BRL' && usdBrl ? { value: usd * usdBrl, currency: 'BRL' } : { value: usd, currency: 'USD' };
-}
-
 export const formatMoney = (value: number, currency: Currency) =>
   new Intl.NumberFormat('pt-BR', { style: 'currency', currency }).format(value);
 
@@ -22,3 +17,16 @@ export function parseDecimal(s: string): number | null {
   const n = Number(t.includes(',') || /^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '').replace(',', '.') : t);
   return Number.isFinite(n) ? n : null;
 }
+
+/** Rótulos de um eixo: todos no mesmo estilo, com só as casas que o passo exige, para dois rótulos nunca ficarem iguais. */
+export function formatAxis(ticks: number[], currency: Currency): string[] {
+  const step = ticks.length > 1 ? ticks[1]! - ticks[0]! : 1;
+  const compact = Math.max(...ticks.map(Math.abs)) >= 10_000;
+  const unit = Math.max(...ticks.map(Math.abs)) >= 1_000_000 ? 1_000_000 : 1000;
+  const shown = compact ? step / unit : step;
+  const digits = Number.isInteger(+shown.toFixed(6)) ? 0 : compact && Number.isInteger(+(shown * 10).toFixed(6)) ? 1 : 2;
+  const f = new Intl.NumberFormat('pt-BR', { style: 'currency', currency, notation: compact ? 'compact' : 'standard', minimumFractionDigits: compact ? 0 : digits, maximumFractionDigits: digits });
+  return ticks.map((t) => f.format(t));
+}
+
+export const formatPct = (pct: number) => `${pct > 0 ? '+' : ''}${pct.toLocaleString('pt-BR', { maximumFractionDigits: Math.abs(pct) < 10 ? 1 : 0 })}%`;

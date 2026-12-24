@@ -1,25 +1,38 @@
-import type { CollectionItem, Settings } from './types';
-import { isObj, parseItem, parseSettings } from './validate';
+import type { Settings, UserData } from './types';
+import { isObj, parseBinder, parseDay, parseItem, parseManual, parseSealed, parseSettings, parseWish } from './validate';
 
-export interface Backup { app: 'conves'; format: 1; exportedAt: string; items: CollectionItem[]; settings: Settings }
+export interface Backup extends UserData { app: 'conves'; format: 2; exportedAt: string; settings: Settings }
+/** O que um backup antigo não tem fica ausente, e a importação não mexe naquela parte. */
+export interface ParsedBackup { exportedAt: string; settings: Settings; data: Partial<UserData> & Pick<UserData, 'items'> }
 
-export const createBackup = (items: CollectionItem[], settings: Settings, now = new Date().toISOString()): Backup =>
-  ({ app: 'conves', format: 1, exportedAt: now, items, settings });
+export const createBackup = (data: UserData, settings: Settings, now = new Date().toISOString()): Backup =>
+  ({ app: 'conves', format: 2, exportedAt: now, settings, ...data });
 
 /** Recusa o arquivo inteiro se algum item estiver corrompido: um backup restaurado pela metade perderia dados em silêncio. */
-export function parseBackup(json: string): Backup {
+export function parseBackup(json: string): ParsedBackup {
   let v: unknown;
   try { v = JSON.parse(json); } catch { throw new Error('O arquivo não é um JSON válido.'); }
   if (!isObj(v) || v.app !== 'conves') throw new Error('Este arquivo não é um backup do Convés.');
-  if (v.format !== 1) throw new Error('Backup de uma versão mais nova do app. Atualize o Convés e tente de novo.');
-  if (!Array.isArray(v.items)) throw new Error('Backup sem a lista de cartas.');
-  const seen = new Set<string>();
-  const items = v.items.map((raw, i) => {
-    const item = parseItem(raw);
-    if (typeof item === 'string') throw new Error(`Item ${i + 1} do backup: ${item}. Nada foi alterado.`);
-    if (seen.has(item.id)) throw new Error(`Item ${i + 1} do backup está repetido. Nada foi alterado.`);
-    seen.add(item.id);
-    return item;
-  });
-  return { app: 'conves', format: 1, exportedAt: typeof v.exportedAt === 'string' ? v.exportedAt : '', items, settings: parseSettings(v.settings) };
+  if (v.format !== 1 && v.format !== 2) throw new Error('Backup de uma versão mais nova do app. Atualize o Convés e tente de novo.');
+  const file = v;
+  function list<T>(key: keyof UserData, what: string, parse: (raw: unknown) => T | string, idOf: (x: T) => string): T[] {
+    const raw = file[key];
+    if (!Array.isArray(raw)) throw new Error(`Backup sem a lista de ${what}.`);
+    const seen = new Set<string>();
+    return raw.map((r: unknown, i) => {
+      const x = parse(r);
+      if (typeof x === 'string') throw new Error(`Item ${i + 1} da lista de ${what}: ${x}. Nada foi alterado.`);
+      if (seen.has(idOf(x))) throw new Error(`Item ${i + 1} da lista de ${what} está repetido. Nada foi alterado.`);
+      seen.add(idOf(x));
+      return x;
+    });
+  }
+  const items = list('items', 'cartas', parseItem, (x) => x.id);
+  return {
+    exportedAt: typeof v.exportedAt === 'string' ? v.exportedAt : '', settings: parseSettings(v.settings),
+    data: v.format === 1 ? { items } : {
+      items, sealed: list('sealed', 'selados', parseSealed, (x) => x.id), wishlist: list('wishlist', 'desejos', parseWish, (x) => x.printingId),
+      binders: list('binders', 'pastas', parseBinder, (x) => x.id), manual: list('manual', 'preços informados', parseManual, (x) => x.id), days: list('days', 'retratos diários', parseDay, (x) => x.date),
+    },
+  };
 }

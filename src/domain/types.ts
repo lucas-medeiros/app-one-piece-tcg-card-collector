@@ -51,11 +51,18 @@ export interface Printing {
   externalIds: { tcgplayer?: number };
 }
 
+export type SealedKind = 'pack' | 'box' | 'case' | 'deck' | 'other';
+
+/** Produto fechado. O nome fica como a fonte publica. */
+export interface SealedProduct { id: string; name: string; setId: string; kind: SealedKind; imageId: string | null }
+
 export interface Catalog {
   schema: 1;
   sets: CardSet[];
   cards: Card[];
   printings: Printing[];
+  /** Ausente em catálogos guardados antes da Fase 2. */
+  sealed?: SealedProduct[];
   /** Modelos de URL com {id}. */
   images: { small: string; medium: string; large: string };
 }
@@ -68,6 +75,18 @@ export interface PriceFile {
   values: Record<string, Partial<Record<Finish, number>>>;
 }
 
+/** Preços passados em USD, em datas escolhidas (não diárias). Chave: id, ou "id|foil" quando a impressão existe nos dois acabamentos. */
+export interface PriceHistory {
+  schema: 1;
+  /** Da mais antiga à mais nova, sempre antes da data dos preços atuais. */
+  dates: string[];
+  usdBrl: (number | null)[];
+  values: Record<string, (number | null)[]>;
+}
+
+/** Reais por dólar, com a data da cotação. */
+export interface FxRate { usdBrl: number; date: string; source: string }
+
 export interface Manifest {
   schema: 1;
   source: { name: string; url: string; sample?: boolean };
@@ -75,6 +94,8 @@ export interface Manifest {
   generatedAt: string;
   catalog: { file: string; hash: string };
   prices: { file: string; hash: string };
+  history?: { file: string; hash: string };
+  fx?: FxRate;
   counts: { sets: number; cards: number; printings: number; priced: number };
 }
 
@@ -87,11 +108,13 @@ export const CURRENCIES = ['BRL', 'USD'] as const;
 export type Currency = (typeof CURRENCIES)[number];
 export const LANGUAGES = ['EN', 'JP'] as const;
 
+/** Cópia dos dados da carta, para a coleção continuar legível se a fonte mudar ou sumir. */
+export interface CardSnapshot { code: string; name: string; label: string; setCode: string }
+
 export interface CollectionItem {
   id: string;
   printingId: string;
-  /** Cópia dos dados da carta, para a coleção continuar legível se a fonte mudar ou sumir. */
-  snapshot: { code: string; name: string; label: string; setCode: string };
+  snapshot: CardSnapshot;
   quantity: number;
   language: Language;
   finish: Finish | null;
@@ -101,16 +124,63 @@ export interface CollectionItem {
   pricePaid: number | null;
   currency: Currency;
   acquiredAt: string | null; // AAAA-MM-DD
+  /** Valor atual de cada cópia deste lote em reais, informado à mão. Serve para graduadas e japonesas, que a fonte não cobre. */
+  valueBrl: number | null;
   location: string;
   note: string;
   createdAt: string;
   updatedAt: string;
 }
 
+export interface SealedItem {
+  id: string;
+  productId: string;
+  snapshot: { name: string; setCode: string };
+  quantity: number;
+  pricePaid: number | null;
+  currency: Currency;
+  acquiredAt: string | null;
+  location: string;
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Preço em reais informado à mão para uma impressão ou produto; vale no lugar do preço de mercado. */
+export interface ManualPrice { id: string; brl: number; updatedAt: string }
+
+export type Priority = 1 | 2 | 3;
+export interface WishlistItem {
+  printingId: string;
+  snapshot: CardSnapshot;
+  priority: Priority;
+  targetPrice: number | null;
+  currency: Currency;
+  note: string;
+  createdAt: string;
+}
+
+export interface BinderSlot { printingId: string; code: string; name: string }
+export interface Binder {
+  id: string;
+  name: string;
+  cols: 3 | 4;
+  /** Bolsos de todas as páginas em sequência; o tamanho é sempre múltiplo de cols × 3. */
+  slots: (BinderSlot | null)[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Retrato do dia. Guarda as duas moedas com o câmbio daquele dia. */
+export interface PortfolioDay { date: string; brl: number | null; usd: number | null; costBrl: number | null; costUsd: number | null; copies: number }
+
+/** Tudo o que é do usuário e entra no backup. */
+export interface UserData { items: CollectionItem[]; sealed: SealedItem[]; wishlist: WishlistItem[]; binders: Binder[]; manual: ManualPrice[]; days: PortfolioDay[] }
+
 export interface Settings {
   theme: 'auto' | 'light' | 'dark';
   currency: Currency;
-  /** Reais por dólar, informado à mão. null: preços só em USD. */
+  /** Reais por dólar, informado à mão. null: usa o câmbio que vem com o catálogo. */
   usdBrl: number | null;
   /** Cópias de cada impressão que não entram na lista de troca. */
   keepCopies: number;

@@ -1,5 +1,5 @@
 /** AMOSTRA FICTÍCIA. Cartas, códigos e preços inventados para testes e desenvolvimento sem internet. Não existem no jogo. */
-import type { Card, Catalog, PriceFile, Printing } from '../domain/types';
+import type { Card, Catalog, FxRate, PriceFile, PriceHistory, Printing } from '../domain/types';
 
 const card = (code: string, name: string, over: Partial<Card> = {}): Card => ({
   code, numbered: true, name, type: 'Character', colors: ['Red'], cost: 3, life: null, power: 4000, counter: 1000,
@@ -33,9 +33,17 @@ export const sampleCatalog: Catalog = {
     printing('x:201', 'ST91-001', 'x:2'),
     printing('x:202', 'OP91-002', 'x:2', { kind: 'reprint', label: 'Reprint' }),
   ],
+  sealed: [{ id: 'x:301', name: 'Caixa Fictícia de Boosters', setId: 'x:1', kind: 'box', imageId: null }],
 };
 
 export const samplePrices: PriceFile = {
   schema: 1, source: 'Preços fictícios', updatedAt: '2099-01-01T00:00:00Z', currency: 'USD',
-  values: { 'x:101': { normal: 1 }, 'x:102': { foil: 20 }, 'x:103': { normal: 0.5, foil: 2 }, 'x:201': { normal: 0.1 } },
+  values: { 'x:101': { normal: 1 }, 'x:102': { foil: 20 }, 'x:103': { normal: 0.5, foil: 2 }, 'x:201': { normal: 0.1 }, 'x:301': { normal: 100 } },
 };
+
+export const sampleHistory: PriceHistory = {
+  schema: 1, dates: ['2098-12-02', '2098-12-25', '2098-12-31'], usdBrl: [4, 5, null],
+  values: { 'x:101': [0.5, 0.8, 1], 'x:102': [null, 30, 25], 'x:103': [0.5, 0.5, 0.5], 'x:103|foil': [1, null, 2], 'x:301': [90, 95, 100] },
+};
+
+export const sampleFx: FxRate = { usdBrl: 5, date: '2098-12-31', source: 'Câmbio fictício' };
