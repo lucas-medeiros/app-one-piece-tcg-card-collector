@@ -246,3 +246,11 @@ a.row { color: inherit; text-decoration: none; } .row-text .error, .lack { font-
 .scan-variants { margin: 8px -16px 0; padding: 4px 16px 8px; } .scan-variants > div { flex: 0 0 116px; } .scan-variants button { width: 100%; } .scan-variants .stepper { margin-top: 6px; } .scan-variants .stepper button { width: auto; display: grid; }
 .scan-variants [aria-pressed='true'] .variant-art { outline: 3px solid var(--mark); outline-offset: 1px; }
 @media (prefers-reduced-motion: reduce) { .scan-flash { animation: none; } }
+
+.trade-result { display: grid; gap: 6px; } .trade-result dl { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .trade-result dt { font-size: .86rem; color: var(--soft); } .trade-result dd { margin: 0; font-size: clamp(1.4rem, 6.6vw, 1.9rem); font-weight: 750; font-stretch: 84%; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.trade-verdict { margin-top: 4px; padding: 10px 14px; border-radius: 8px; background: var(--paper); border-left: 5px solid var(--line); font-weight: 600; } .trade-verdict b { font-size: 1.2rem; font-variant-numeric: tabular-nums; } .trade-verdict[data-side='get'] { border-color: var(--deep); } .trade-verdict[data-side='give'] { border-color: var(--mark); }
+.trade-side { margin-top: 28px; display: grid; gap: 10px; }
+.trade-line { display: grid; grid-template-columns: 52px minmax(0, 1fr) 118px; gap: 4px 12px; align-items: start; padding: 12px 0; border-top: 1px solid var(--line); } .trade-line .row-art { grid-row: span 2; } .trade-line > .actions, .trade-line > .inline-form { grid-column: 2 / -1; margin: 0; }
+.trade-line select { margin-top: 4px; min-height: 40px; padding: 0 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 7px; font-size: .9rem; } .trade-qty { display: grid; gap: 6px; text-align: right; font-variant-numeric: tabular-nums; }
+.trade-cash { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: .92rem; font-weight: 600; } .trade-cash input { width: 118px; min-height: 44px; padding: 8px 10px; font-size: 1rem; text-align: right; background: var(--paper); border: 1px solid var(--line); border-radius: 8px; } .trade-cash [aria-invalid='true'] { border-color: var(--bad); }
+.trade-end { margin-top: 24px; } .trade-source { margin-top: 16px; }

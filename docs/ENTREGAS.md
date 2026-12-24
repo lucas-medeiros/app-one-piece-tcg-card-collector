@@ -4,6 +4,17 @@
 
 - 24/12/2026: na tela Sets, os extra boosters (EB) passaram a aparecer junto dos boosters OP, por data de lançamento.
 
+## Fase 4, parte 2: comparador de trocas (24/12/2026)
+
+- Dois lados, "você dá" e "você recebe", com total, diferença e percentual.
+- O que você dá sai da coleção, começando pelas cópias que sobram; o que recebe, dos desejos ou do catálogo inteiro.
+- Dinheiro de qualquer lado, acabamento normal ou foil, e valor combinado por carta só para aquela troca.
+- Avisos: carta sem preço fora da conta e quantidade maior do que a que você tem.
+- Resumo em texto para enviar. O rascunho continua no aparelho se o app fechar.
+
+**Ficou de fora**
+- Aplicar a troca na coleção e guardar histórico de trocas.
+
 ## Fase 4, parte 1: scanner (24/12/2026)
 
 **Leitura**
@@ -32,7 +43,7 @@ As trocas foram entre códigos vizinhos, como OP06-080 e OP06-081, e aparecem na
 **Ficou de fora**
 - Teste em celular de verdade, com cartas de verdade.
 - Reconhecimento da variante pela imagem.
-- Restante da Fase 4: comparador de trocas, compartilhamento como imagem, registro de partidas e sincronização.
+- Restante da Fase 4: compartilhamento como imagem, registro de partidas e sincronização.
 
 ## Fase 3: decks (24/12/2026)
 

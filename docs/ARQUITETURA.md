@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado no scanner da Fase 4 (24/12/2026).
+Atualizado na Fase 4, parte 2: trocas (24/12/2026).
 
 ## Visão geral
 
@@ -25,6 +25,8 @@ flowchart LR
     DB1 --> DECK
     DB2 --> DECK --> UI
     VAL -->|"preços"| DECK
+    VAL -->|"preços"| TRADE["domain/trade.ts<br/>(dou x recebo)"] --> UI
+    DB2 --> TRADE
     DB1 --> VAL
     DB2 --> VAL --> UI
     VAL -->|"retrato diário"| DB2
@@ -88,7 +90,7 @@ Não há servidor, conta nem chave de API.
 - `PortfolioDay`: valor e custo do dia, em real e dólar.
 - `Settings`: tema, moeda, câmbio informado, cópias para guardar.
 
-A fila do scanner e o zoom ficam no `localStorage`: são rascunho, não coleção, e por isso não entram no backup.
+A fila do scanner, o zoom e a troca em andamento (`Trade`: cartas e dinheiro de cada lado) ficam no `localStorage`: são rascunho, não coleção, e por isso não entram no backup.
 
 ## Decisões
 
@@ -114,6 +116,8 @@ A fila do scanner e o zoom ficam no `localStorage`: são rascunho, não coleçã
 - **Só vale código que existe e em que quadros diferentes concordam.** Um quadro pode trocar 8 por 6 e cair em outra carta real. Dois quadros iguais bastam; promos, com menos caracteres, pedem três.
 - **Variante sem escolha não é salva.** Fica na fila, que sobrevive ao fechamento do app.
 - **Leitor fora da instalação inicial.** São cerca de 7 MB em disco. Só quem abre o scanner baixa, e daí em diante ele funciona offline.
+- **Comparar troca não mexe na coleção.** Quem tem vários lotes da mesma carta precisa dizer qual saiu, e isso é decisão da pessoa.
+- **Carta sem preço não vira zero em silêncio.** A comparação avisa que está incompleta e não mostra percentual até haver um valor combinado.
 - **Backup é tudo ou nada; CSV aproveita as linhas boas** e lista as ruins.
 - **Correções manuais.** `scripts/catalog/corrections.json` conserta erros da fonte em atributos que afetam filtros e decks.
 
@@ -128,6 +132,7 @@ A fila do scanner e o zoom ficam no `localStorage`: são rascunho, não coleçã
 - 27 promos e os sets ainda não lançados estão sem bloco confirmado.
 - "O que falta" olha um deck por vez: a mesma cópia conta em todos os decks que a usam.
 - O scanner foi medido com imagens reais degradadas por programa, não com um celular. Cópias da mesma carta trocadas dentro da moldura contam como uma; use o botão +.
+- Só há uma troca em andamento por vez, sem histórico.
 - O scanner não lê DON!!, que não tem código, nem distingue variantes.
 - Algumas cartas não têm imagem na fonte, e outras trazem a marca "SAMPLE".
 - A fonte tem erros pontuais de digitação. Para corrigir um, edite `corrections.json`.

@@ -21,7 +21,7 @@ Sem internet, `npm run catalog:sample` cria um catálogo pequeno com cartas fict
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | Testes de progresso, filtros, valor, histórico, câmbio, pastas, decks, leitura do scanner, CSV, backup, sincronização e normalização |
+| `npm test` | Testes de progresso, filtros, valor, histórico, câmbio, pastas, decks, leitura do scanner, trocas, CSV, backup, sincronização e normalização |
 | `npm run lint` | Verificação estática |
 | `npm run build` | Checa tipos e gera `dist/` |
 | `npm run preview` | Serve o `dist/`, com o modo offline ativo |
@@ -53,6 +53,14 @@ Em **Coleção → Scanner**, encaixe os cantos de baixo da carta na moldura. O 
 - **Várias cópias da mesma carta:** toque em +, ou tire a carta da moldura antes de mostrar a próxima.
 - **Não leu:** use **Foto** ou digite o código ali mesmo. Letras vazadas e códigos sobre a ilustração são os casos mais difíceis.
 - **Câmera negada:** libere nos ajustes do navegador. No iPhone, em Ajustes → Apps → Safari → Câmera.
+
+## Trocas
+
+Em **Coleção → Trocas**, escolha o que você dá e o que recebe, com dinheiro de qualquer lado se precisar. O app soma os dois lados e mostra de quem é a vantagem.
+
+- O preço vem do mercado. Para carta graduada, desgastada ou sem preço, use **Combinar valor**: vale só naquela troca.
+- **Resumo em texto** gera a proposta para mandar à outra pessoa.
+- A comparação não altera a coleção. Troca feita, atualize as cartas à mão.
 
 ## Backup
 
