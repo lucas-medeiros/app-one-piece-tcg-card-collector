@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado na Fase 3 (24/12/2026).
+Atualizado no scanner da Fase 4 (24/12/2026).
 
 ## Visão geral
 
@@ -16,7 +16,7 @@ flowchart LR
   CDN["CDN de imagens<br/>do TCGplayer"]
 
   subgraph DEV["Aparelho"]
-    SW["Service worker<br/>app e imagens"]
+    SW["Service worker<br/>app, imagens e leitor OCR"]
     SRC["CatalogSource<br/>(adaptador)"] --> SYNC["sync.ts"] --> DB1[("IndexedDB<br/>conves-catalogo")]
     DB2[("IndexedDB<br/>conves-colecao")]
     VAL["domain/value.ts<br/>(preço, lucro, variações)"]
@@ -29,6 +29,8 @@ flowchart LR
     DB2 --> VAL --> UI
     VAL -->|"retrato diário"| DB2
     DB2 <--> UI
+    CAM["Câmera ou foto"] --> SCAN["src/scan<br/>acha a linha do código, OCR,<br/>concordância entre quadros"]
+    DB1 -->|"códigos que existem"| SCAN -->|"fila para conferir"| UI
     UI <--> FILES["CSV / JSON<br/>lista de deck em texto"]
   end
   PAGES --> SW --> UI
@@ -46,6 +48,7 @@ Não há servidor, conta nem chave de API.
 | Dados locais | IndexedDB com Dexie |
 | Grade | TanStack Virtual: só as linhas visíveis existem na página |
 | Offline | vite-plugin-pwa (Workbox); até 4.000 imagens em cache |
+| Scanner | `getUserMedia` e Tesseract (tesseract.js, WebAssembly), servidos pelo próprio site e baixados só ao abrir o scanner |
 | Gráficos | SVG e CSS próprios (`LineChart.tsx`, `DeckCharts.tsx`), sem biblioteca |
 | Histórico na geração | 7zip-bin, para abrir os arquivos diários do TCGCSV |
 | Testes e lint | Vitest, fake-indexeddb, oxlint |
@@ -57,6 +60,7 @@ Não há servidor, conta nem chave de API.
 |---|---|
 | `src/domain` | Regras puras, sem React nem banco: tipos, progresso, filtros, valor, pastas, decks, CSV, backup |
 | `src/data` | Bancos, adaptador do catálogo, sincronização, repositório da coleção |
+| `src/scan` | Câmera, moldura, busca da linha do código, OCR e correção do texto |
 | `src/pages`, `src/ui` | Telas e componentes |
 | `scripts/catalog` | Download e normalização do catálogo; roda na Action, nunca no app |
 | `src/test` | Testes e a amostra **fictícia** |
@@ -84,6 +88,8 @@ Não há servidor, conta nem chave de API.
 - `PortfolioDay`: valor e custo do dia, em real e dólar.
 - `Settings`: tema, moeda, câmbio informado, cópias para guardar.
 
+A fila do scanner e o zoom ficam no `localStorage`: são rascunho, não coleção, e por isso não entram no backup.
+
 ## Decisões
 
 - **Dois bancos separados.** A atualização do catálogo não tem acesso ao banco da coleção.
@@ -103,6 +109,11 @@ Não há servidor, conta nem chave de API.
 - **Restrições do Leader saem do texto da carta.** Alguns Leaders limitam tipo ou custo, ou usam menos DON!!, e algumas cartas aceitam qualquer número de cópias. Ler o texto cobre também cartas futuras com a mesma redação. Redação desconhecida gera aviso.
 - **Validar não impede de salvar.** Um deck incompleto ou irregular pode ser guardado; a tela lista o que está errado.
 - **Bloco desconhecido é aviso, não erro.** A fonte do catálogo não informa o bloco das cartas.
+- **OCR do código, não reconhecimento da imagem.** O código fica sempre no mesmo canto, no mesmo tamanho e na mesma fonte, e basta para achar a carta. A variante é escolhida pela pessoa, porque o código é igual em todas.
+- **Achar a linha antes do OCR.** O Tesseract lê bem uma linha isolada e mal um recorte com moldura e arte. `codeLine.ts` separa a linha pelo tamanho das letras, endireita e entrega preto no branco.
+- **Só vale código que existe e em que quadros diferentes concordam.** Um quadro pode trocar 8 por 6 e cair em outra carta real. Dois quadros iguais bastam; promos, com menos caracteres, pedem três.
+- **Variante sem escolha não é salva.** Fica na fila, que sobrevive ao fechamento do app.
+- **Leitor fora da instalação inicial.** São cerca de 7 MB em disco. Só quem abre o scanner baixa, e daí em diante ele funciona offline.
 - **Backup é tudo ou nada; CSV aproveita as linhas boas** e lista as ruins.
 - **Correções manuais.** `scripts/catalog/corrections.json` conserta erros da fonte em atributos que afetam filtros e decks.
 
@@ -116,5 +127,7 @@ Não há servidor, conta nem chave de API.
 - A lista de banidas precisa ser atualizada à mão em `regulation.ts` quando sair uma nova.
 - 27 promos e os sets ainda não lançados estão sem bloco confirmado.
 - "O que falta" olha um deck por vez: a mesma cópia conta em todos os decks que a usam.
+- O scanner foi medido com imagens reais degradadas por programa, não com um celular. Cópias da mesma carta trocadas dentro da moldura contam como uma; use o botão +.
+- O scanner não lê DON!!, que não tem código, nem distingue variantes.
 - Algumas cartas não têm imagem na fonte, e outras trazem a marca "SAMPLE".
 - A fonte tem erros pontuais de digitação. Para corrigir um, edite `corrections.json`.

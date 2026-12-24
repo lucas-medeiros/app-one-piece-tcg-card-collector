@@ -1,6 +1,6 @@
 # Convés
 
-App pessoal para controlar uma coleção de One Piece Card Game. Roda no navegador, instala no celular, mostra quanto ela vale, monta e confere decks, funciona sem internet e não tem conta nem mensalidade. A coleção fica só no seu aparelho.
+App pessoal para controlar uma coleção de One Piece Card Game. Roda no navegador, instala no celular, mostra quanto ela vale, monta e confere decks, lê cartas pela câmera, funciona sem internet e não tem conta nem mensalidade. A coleção fica só no seu aparelho.
 
 > Projeto não oficial, sem afiliação com Bandai, Shueisha ou Toei Animation. O repositório não contém textos, preços nem imagens de cartas.
 
@@ -21,7 +21,7 @@ Sem internet, `npm run catalog:sample` cria um catálogo pequeno com cartas fict
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | Testes de progresso, filtros, valor, histórico, câmbio, pastas, decks, CSV, backup, sincronização e normalização |
+| `npm test` | Testes de progresso, filtros, valor, histórico, câmbio, pastas, decks, leitura do scanner, CSV, backup, sincronização e normalização |
 | `npm run lint` | Verificação estática |
 | `npm run build` | Checa tipos e gera `dist/` |
 | `npm run preview` | Serve o `dist/`, com o modo offline ativo |
@@ -43,6 +43,16 @@ O workflow também roda todo dia para atualizar catálogo, preços e câmbio. Se
 - **Android:** abra no Chrome, toque no menu ⋮ e em **Instalar app**.
 
 Instale antes de cadastrar a coleção: no iPhone, o app instalado e o Safari guardam dados separados.
+
+## Scanner
+
+Em **Coleção → Scanner**, encaixe os cantos de baixo da carta na moldura. O app lê o código impresso, e na conferência você escolhe a variante pelas imagens. Nada entra na coleção antes disso.
+
+- **Primeira vez:** o leitor é baixado (cerca de 5 MB) e pede internet. Depois funciona sem ela. As imagens da câmera nunca saem do aparelho.
+- **Imagem embaçada:** afaste o celular e aumente o zoom. Muitos aparelhos não focam a menos de 15 ou 20 cm.
+- **Várias cópias da mesma carta:** toque em +, ou tire a carta da moldura antes de mostrar a próxima.
+- **Não leu:** use **Foto** ou digite o código ali mesmo. Letras vazadas e códigos sobre a ilustração são os casos mais difíceis.
+- **Câmera negada:** libere nos ajustes do navegador. No iPhone, em Ajustes → Apps → Safari → Câmera.
 
 ## Backup
 

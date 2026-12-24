@@ -9,6 +9,9 @@ const PATHS = {
   value: 'M4 19h16M5 15l4.500-5 4 3L19 6m0 0h-4m4 0v4', heart: 'M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.300 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10Z',
   next: 'M9 5l7 7-7 7', edit: 'M4 20h4L19 9l-4-4L4 16v4Z',
   swap: 'M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7',
+  scan: 'M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10',
+  camera: 'M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Zm8 2a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z',
+  light: 'M13 3 5 14h6l-1 7 8-11h-6l1-7Z',
 } as const;
 
 export function Icon({ name }: { name: keyof typeof PATHS }) {

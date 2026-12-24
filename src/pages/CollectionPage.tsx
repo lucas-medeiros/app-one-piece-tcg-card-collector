@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import type { Entry } from '../domain/catalogIndex';
 import { spareCopies, tradeText } from '../domain/collection';
 import { cardLine } from '../domain/progress';
@@ -17,7 +17,6 @@ type View = 'all' | 'repeated' | 'trade';
 
 export function CollectionPage() {
   const { index, owned, ownedIds, settings, items } = useApp();
-  const navigate = useNavigate();
   const { open } = useCardParam();
   const [view, setView] = useState<View>('all');
   const [query, setQuery] = useState('');
@@ -33,8 +32,8 @@ export function CollectionPage() {
 
   if (!items.length) return (
     <main className="page"><header className="top"><h1>Coleção</h1><CollectionNav /></header>
-      <Empty title="Sua coleção está vazia"><p>Marque cartas direto na grade de um set, ou digite uma lista de códigos de uma vez.</p>
-        <div className="actions"><Link className="btn primary" to="/lote">Digitar códigos</Link><Link className="btn" to="/">Escolher um set</Link></div></Empty>
+      <Empty title="Sua coleção está vazia"><p>Marque cartas direto na grade de um set, leia com a câmera ou digite uma lista de códigos.</p>
+        <div className="actions"><Link className="btn primary" to="/scanner"><Icon name="scan" />Ler com a câmera</Link><Link className="btn" to="/lote">Digitar códigos</Link><Link className="btn" to="/">Escolher um set</Link></div></Empty>
     </main>
   );
   return (
@@ -44,8 +43,8 @@ export function CollectionPage() {
         <CollectionNav />
         <p className="tally"><b>{plural(copies, 'carta', 'cartas')}</b>, {plural(ownedIds.size, 'impressão diferente', 'impressões diferentes')}</p>
         <Segmented label="Mostrar" value={view} options={[['all', 'Todas'], ['repeated', `Repetidas (${lists.repeated.length})`], ['trade', `Troca (${lists.trade.length})`]]} onChange={setView} />
-        <div className="search"><label><Icon name="search" /><input type="search" placeholder="Buscar na coleção" aria-label="Buscar na coleção" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
-          <button type="button" className="btn primary" onClick={() => void navigate('/lote')}><Icon name="plus" />Em lote</button></div>
+        <div className="search"><label><Icon name="search" /><input type="search" placeholder="Buscar na coleção" aria-label="Buscar na coleção" value={query} onChange={(e) => setQuery(e.target.value)} /></label></div>
+        <div className="actions"><Link className="btn primary" to="/scanner"><Icon name="scan" />Scanner</Link><Link className="btn" to="/lote"><Icon name="plus" />Em lote</Link></div>
         {view === 'trade' && <div className="toolbar"><p className="hint">{plural(spares, 'cópia sobrando', 'cópias sobrando')}, guardando {settings.keepCopies} de cada. <Link to="/ajustes">Mudar</Link></p>
           <button type="button" className="btn" disabled={!spares} onClick={() => setListing(true)}><Icon name="swap" />Lista de troca</button></div>}
       </header>

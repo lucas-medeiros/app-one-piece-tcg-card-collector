@@ -4,6 +4,36 @@
 
 - 24/12/2026: na tela Sets, os extra boosters (EB) passaram a aparecer junto dos boosters OP, por data de lançamento.
 
+## Fase 4, parte 1: scanner (24/12/2026)
+
+**Leitura**
+- Câmera traseira com moldura, zoom e luz, quando o aparelho oferece.
+- OCR do código no próprio aparelho, sem enviar imagens. Funciona offline depois do primeiro uso.
+- Leitura contínua: a carta entra na fila quando quadros diferentes concordam.
+- Alternativas na mesma tela: foto, ou digitar o código.
+
+**Conferência**
+- Todas as variantes de cada código, com imagem, para escolher a sua.
+- Cópias da mesma carta podem ser divididas entre variantes.
+- Condição, preço, local e outros detalhes para o lote inteiro.
+- A fila continua no aparelho se o app fechar, e só o que tem variante escolhida é salvo.
+
+**Medição**
+
+76 cartas reais de todos os tipos, com inclinação, desfoque, sombra, reflexo e ruído simulados, até 8 quadros por carta:
+
+| Câmera simulada | Aceita certa | Trocada por outra | Não leu |
+|---|---|---|---|
+| Boa | 69 | 2 | 5 |
+| Ruim (até 5 quadros, regra anterior) | 59 | 3 | 14 |
+
+As trocas foram entre códigos vizinhos, como OP06-080 e OP06-081, e aparecem na conferência, onde a imagem não bate com a carta. Com a carta ocupando 626 pixels de largura em vez de 940, o acerto por quadro cai de 88% para 49%; por isso o app pede a maior resolução da câmera.
+
+**Ficou de fora**
+- Teste em celular de verdade, com cartas de verdade.
+- Reconhecimento da variante pela imagem.
+- Restante da Fase 4: comparador de trocas, compartilhamento como imagem, registro de partidas e sincronização.
+
 ## Fase 3: decks (24/12/2026)
 
 **Montagem**
