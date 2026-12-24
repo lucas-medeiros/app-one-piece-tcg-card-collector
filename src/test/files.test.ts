@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest';
+import { indexCatalog } from '../domain/catalogIndex';
+import { newItem } from '../domain/collection';
+import { fromCsv, parseCsv, toCsv } from '../domain/csv';
+import { createBackup, parseBackup } from '../domain/backup';
+import { DEFAULT_SETTINGS } from '../domain/types';
+import { sampleCatalog } from './sample';
+
+const ix = indexCatalog(sampleCatalog);
+const NOW = '2099-03-01T12:00:00.000Z';
+const items = [
+  newItem(ix.byId.get('x:102')!, {
+    quantity: 2, language: 'JP', finish: 'foil', condition: 'LP', grading: { company: 'BGS', grade: 9.5 }, pricePaid: 1234.5, currency: 'USD',
+    acquiredAt: '2099-02-28', location: 'Pasta "A"; página 3', note: 'linha 1\nlinha 2, fim',
+  }, NOW, 'lote-1'),
+  newItem(ix.byId.get('x:103')!, {}, NOW, 'lote-2'),
+];
+
+describe('CSV', () => {
+  it('ida e volta preserva tudo', () => {
+    const r = fromCsv(toCsv(items), ix, NOW);
+    expect(r).toEqual({ items, errors: [], guessed: [] });
+  });
+  it('usa BOM, ponto e vírgula e vírgula decimal', () => {
+    expect(toCsv(items).startsWith('\uFEFFid_lote;')).toBe(true);
+    expect(toCsv(items)).toContain(';1234,5;');
+  });
+  it('aceita planilha simples separada por vírgula', () => {
+    const r = fromCsv('Código,Quantidade,Data,Preço pago\nop91-001,3,28/02/2099,"10,50"\nST91-001,,,\n', ix, NOW);
+    expect(r.errors).toEqual([]);
+    expect(r.items.map((i) => [i.printingId, i.quantity, i.acquiredAt, i.pricePaid])).toEqual([['x:101', 3, '2099-02-28', 10.5], ['x:201', 1, null, null]]);
+    expect(r.guessed.map((g) => g.code)).toEqual(['OP91-001', 'ST91-001']);
+  });
+  it('acha a variante pelo nome', () => {
+    expect(fromCsv('codigo;variante\nOP91-001;alternate art', ix).items[0]!.printingId).toBe('x:102');
+  });
+  it('aponta a linha de cada erro e aproveita o resto', () => {
+    const r = fromCsv('codigo;quantidade;condicao;data;variante\nOP91-001;0;;;\nOP91-001;1;XX;;\nOP91-001;1;;30/02/2099;\nOP99-999;1;;;\nOP91-001;1;;;Dourada\nOP91-002;1;nm;;', ix);
+    expect(r.errors.map((e) => e.line)).toEqual([2, 3, 4, 5, 6]);
+    expect(r.items).toHaveLength(1);
+  });
+  it('mantém itens cuja impressão saiu do catálogo', () => {
+    const r = fromCsv('id_impressao;codigo;nome;set\nx:999;OP91-050;Carta Sumida;OP91', ix);
+    expect(r.items[0]).toMatchObject({ printingId: 'x:999', snapshot: { code: 'OP91-050', name: 'Carta Sumida' } });
+  });
+  it('exige a coluna de código e lê aspas', () => {
+    expect(() => fromCsv('nome\nx', ix)).toThrow(/codigo/);
+    expect(parseCsv('a;b\r\n"x;""y""";z')).toEqual([['a', 'b'], ['x;"y"', 'z']]);
+  });
+});
+
+describe('backup JSON', () => {
+  const settings = { ...DEFAULT_SETTINGS, usdBrl: 5.4 };
+  const json = JSON.stringify(createBackup(items, settings, NOW));
+  it('ida e volta preserva tudo', () => {
+    expect(parseBackup(json)).toEqual({ app: 'conves', format: 1, exportedAt: NOW, items, settings });
+  });
+  it('recusa arquivos inválidos, de outro app ou de versão futura', () => {
+    expect(() => parseBackup('{')).toThrow(/JSON/);
+    expect(() => parseBackup('{"app":"outro"}')).toThrow(/não é um backup/);
+    expect(() => parseBackup(json.replace('"format":1', '"format":2'))).toThrow(/mais nova/);
+  });
+  it('recusa o arquivo inteiro quando um item está corrompido ou repetido', () => {
+    expect(() => parseBackup(json.replace('"quantity":2', '"quantity":-2'))).toThrow(/Item 1.*quantidade/);
+    expect(() => parseBackup(json.replace('lote-2', 'lote-1'))).toThrow(/repetido/);
+  });
+});

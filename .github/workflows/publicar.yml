@@ -1,0 +1,32 @@
+name: Publicar
+# Publica a cada push na main e refaz o catálogo todo dia, pouco depois da atualização do TCGCSV (~20h UTC).
+on:
+  push: { branches: [main] }
+  schedule: [{ cron: '23 21 * * *' }]
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: { name: github-pages, url: '${{ steps.deploy.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run lint && npm test
+      - id: hoje
+        run: echo "data=$(date -u +%F-%H)" >> "$GITHUB_OUTPUT"
+      # A pasta do cache leva a data da fonte: o que já foi baixado não é pedido de novo.
+      - uses: actions/cache@v6
+        with: { path: .cache/tcgcsv, key: 'tcgcsv-${{ steps.hoje.outputs.data }}', restore-keys: tcgcsv- }
+      - run: npm run catalog
+      # Guarda só a versão mais recente, para o cache não crescer todo dia.
+      - run: ls -1d .cache/tcgcsv/*/ | sort | head -n -1 | xargs -r rm -r
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: dist }
+      - id: deploy
+        uses: actions/deploy-pages@v5

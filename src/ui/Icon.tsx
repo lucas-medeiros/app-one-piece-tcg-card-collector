@@ -1,0 +1,13 @@
+const PATHS = {
+  sets: 'M4 5h16M4 12h16M4 19h10',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm5.2 12.2L21 21',
+  collection: 'M8 3h11a1 1 0 0 1 1 1v13M5 7h10a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z',
+  settings: 'M4 7h9m5 0h2M4 17h2m5 0h9M15.5 4.500a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5Zm-7 10a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5Z',
+  plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', close: 'M6 6l12 12M18 6 6 18', back: 'M15 5l-7 7 7 7',
+  filter: 'M4 6h16M7 12h10M10 18h4', list: 'M9 6h11M9 12h11M9 18h11M4.500 6h.01M4.500 12h.01M4.500 18h.01',
+  swap: 'M7 4 3 8l4 4M3 8h14M17 12l4 4-4 4M21 16H7',
+} as const;
+
+export function Icon({ name }: { name: keyof typeof PATHS }) {
+  return <svg className="icon" viewBox="0 0 24 24" aria-hidden="true"><path d={PATHS[name]} /></svg>;
+}

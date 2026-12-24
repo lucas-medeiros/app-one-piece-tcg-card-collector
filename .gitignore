@@ -1,0 +1,6 @@
+node_modules
+dist
+.cache
+# O catálogo é gerado (npm run catalog), nunca versionado: textos e preços pertencem a terceiros.
+public/catalog
+*.local

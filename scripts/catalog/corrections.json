@@ -1,0 +1,17 @@
+{
+  "EB01-050": { "type": "Event" },
+  "EB03-049": { "type": "Event" },
+  "OP15-074": { "type": "Event" },
+  "OP08-057": { "colors": ["Black", "Purple"] },
+  "ST13-003": { "colors": ["Black", "Yellow"] },
+  "OP16-019": { "colors": ["Red"] },
+  "OP16-020": { "colors": ["Red"] },
+  "OP17-064": { "colors": ["Purple"], "cost": 9, "power": 10000, "attributes": ["Special"] },
+  "OP17-099": { "power": 5000 },
+  "OP17-026": { "cost": 1 },
+  "OP10-001": { "life": 4 },
+  "OP10-002": { "life": 4 },
+  "OP10-003": { "life": 4 },
+  "OP10-022": { "life": 4 },
+  "OP10-042": { "life": 4 }
+}
