@@ -26,7 +26,7 @@ export function useArt() {
 export function CopiesStepper({ deck, card }: { deck: Deck; card: { code: string; name: string } }) {
   const { index } = useApp();
   const n = quantityIn(deck, card.code), max = maxCopies(index.byCode.get(card.code)?.[0]?.card);
-  const change = (by: number) => void repo.editDeck(deck.id, (d) => changeCopies(d, card, by));
+  const change = (by: number) => void repo.editDeck(deck.id, (d) => changeCopies(d, card, by, max));
   return (
     <div className="stepper" data-empty={n === 0}>
       {n > 0 && <><button type="button" aria-label={`Tirar uma ${card.code} ${card.name}`} onClick={() => change(-1)}><Icon name="minus" /></button><output aria-label={`${n} no deck`}>{n}</output></>}

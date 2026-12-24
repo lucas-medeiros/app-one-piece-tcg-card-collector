@@ -16,9 +16,11 @@ export const cardOf = (ix: CatalogIndex, code: string): Card | undefined => ix.b
 export const deckTotal = (d: Pick<Deck, 'cards'>) => d.cards.reduce((n, c) => n + c.quantity, 0);
 export const quantityIn = (d: Pick<Deck, 'cards'>, code: string) => d.cards.find((c) => c.code === code)?.quantity ?? 0;
 
-/** Soma ou tira cópias. Não impõe limite: quem monta pode passar de 4 por um instante, e a validação avisa. */
-export function changeCopies(d: Deck, card: Pick<DeckCard, 'code' | 'name'>, by: number): Deck {
-  const quantity = Math.min(DECK_SIZE, Math.max(0, quantityIn(d, card.code) + by));
+/** Soma ou tira cópias. O limite é conferido aqui, junto da gravação: o botão só desliga depois dela, e toques rápidos passariam. */
+export function changeCopies(d: Deck, card: Pick<DeckCard, 'code' | 'name'>, by: number, max = DECK_SIZE): Deck {
+  const now = quantityIn(d, card.code);
+  // Uma lista importada pode ter cópias demais: somar não aumenta, mas também não corta.
+  const quantity = Math.max(0, by > 0 ? Math.max(now, Math.min(max, now + by)) : now + by);
   const rest = d.cards.filter((c) => c.code !== card.code);
   return { ...d, cards: quantity ? [...rest, { code: card.code, name: card.name, quantity }] : rest };
 }

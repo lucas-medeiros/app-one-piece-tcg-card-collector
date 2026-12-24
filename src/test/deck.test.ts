@@ -99,6 +99,8 @@ describe('montagem', () => {
     d = changeCopies(changeCopies(d, { code: 'A', name: 'a' }, 3), { code: 'A', name: 'a' }, -1);
     expect(deckTotal(d)).toBe(2);
     expect(changeCopies(d, { code: 'A', name: 'a' }, -5).cards).toEqual([]);
+    expect(deckTotal(changeCopies(d, { code: 'A', name: 'a' }, 9, 4))).toBe(4);
+    expect(deckTotal(changeCopies(changeCopies(d, { code: 'A', name: 'a' }, 4), { code: 'A', name: 'a' }, 1, 4))).toBe(6);
   });
   it('a busca só oferece o que o Leader e o formato aceitam', () => {
     const codes = (leader: number, f = {}, r = regulation) => deckPool(of(leader, []), ix, { ...NO_POOL_FILTER, ...f }, new Map([['OP92-033', 1]]), { ...ctx, regulation: r }).map((c) => c.code);
