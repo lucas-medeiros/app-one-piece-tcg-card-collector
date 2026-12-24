@@ -1,6 +1,6 @@
 import type { Table } from 'dexie';
 import type { CollectionDb } from './db';
-import { DEFAULT_SETTINGS, type Binder, type PortfolioDay, type SealedItem, type Settings, type UserData, type WishlistItem } from '../domain/types';
+import { DEFAULT_SETTINGS, type Binder, type Deck, type PortfolioDay, type SealedItem, type Settings, type UserData, type WishlistItem } from '../domain/types';
 import type { Entry } from '../domain/catalogIndex';
 import { isPlain, newItem, type ItemDetails } from '../domain/collection';
 import { parseSettings } from '../domain/validate';
@@ -59,6 +59,15 @@ export class CollectionRepo {
     });
   removeBinder = (id: string) => this.db.binders.delete(id);
 
+  decks = () => this.db.decks.toArray();
+  saveDeck = (d: Deck) => this.db.decks.put({ ...d, updatedAt: new Date().toISOString() });
+  editDeck = (id: string, change: (d: Deck) => Deck) =>
+    this.db.transaction('rw', this.db.decks, async () => {
+      const d = await this.db.decks.get(id);
+      if (d) await this.saveDeck(change(d));
+    });
+  removeDeck = (id: string) => this.db.decks.delete(id);
+
   manual = () => this.db.manual.toArray();
   /** null volta ao preço de mercado. */
   setManual = (id: string, brl: number | null) =>
@@ -69,14 +78,14 @@ export class CollectionRepo {
   saveDay = (d: PortfolioDay) => this.db.days.put(d);
 
   exportAll = async (): Promise<UserData> => {
-    const [items, sealed, wishlist, binders, manual, days] = await Promise.all([this.all(), this.sealed(), this.wishlist(), this.binders(), this.manual(), this.days()]);
-    return { items, sealed, wishlist, binders, manual, days };
+    const [items, sealed, wishlist, binders, decks, manual, days] = await Promise.all([this.all(), this.sealed(), this.wishlist(), this.binders(), this.decks(), this.manual(), this.days()]);
+    return { items, sealed, wishlist, binders, decks, manual, days };
   };
 
   /** merge: atualiza registros de mesmo id e acrescenta os novos. replace: troca as listas que vieram. O que não veio fica como está. Tudo ou nada. */
   importData = (data: Partial<UserData>, mode: 'merge' | 'replace') => {
-    const { items, sealed, wishlist, binders, manual, days } = this.db;
-    return this.db.transaction('rw', [items, sealed, wishlist, binders, manual, days], async () => {
+    const { items, sealed, wishlist, binders, decks, manual, days } = this.db;
+    return this.db.transaction('rw', [items, sealed, wishlist, binders, decks, manual, days], async () => {
       const put = async <T>(table: Table<T, string>, rows: T[] | undefined) => {
         if (!rows) return;
         if (mode === 'replace') await table.clear();
@@ -86,6 +95,7 @@ export class CollectionRepo {
       await put(sealed, data.sealed);
       await put(wishlist, data.wishlist);
       await put(binders, data.binders);
+      await put(decks, data.decks);
       await put(manual, data.manual);
       await put(days, data.days);
     });

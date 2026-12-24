@@ -1,5 +1,32 @@
 # Entregas por fase
 
+## Fase 3: decks (24/12/2026)
+
+**Montagem**
+- Deck com Leader, formato (Standard ou Extra) e observação; dá para duplicar.
+- Busca que mostra só o que o Leader e o formato aceitam, por nome, código, efeito ou característica, com filtros de tipo, custo, counter e "só as que tenho".
+
+**Conferência das regras**
+- 1 Leader, 50 cartas, até 4 cópias por código e cores do Leader.
+- Restrições escritas em Leaders, deck de DON!! diferente de 10 e cartas sem limite de cópias.
+- 6 banidas e 5 pares proibidos da lista oficial de 27/11/2026.
+- Blocos do Standard, com as exceções anunciadas pela Bandai.
+
+**Números e compra**
+- Curva de custo, custo médio, distribuição de counter, tipos e quantidade de [Trigger].
+- Quanto do deck já está na coleção, quanto custa completar, lista de compra e envio do que falta para os desejos.
+
+**Texto e dados**
+- Importar e exportar no formato do OPTCGSim; a importação aceita outras variações comuns.
+- O cadastro em lote também passou a aceitar `4xOP01-016`.
+- Decks no backup JSON; backups anteriores continuam funcionando.
+
+**Ficou de fora**
+- Teste da lista dentro do próprio OPTCGSim.
+- Atualização automática da lista de banidas.
+- Escolha da arte de cada carta do deck.
+- Reserva de cópias entre decks.
+
 ## Fase 2: valor e organização (24/12/2026)
 
 **Valor**

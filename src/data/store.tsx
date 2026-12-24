@@ -2,7 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { indexCatalog, type CatalogIndex } from '../domain/catalogIndex';
 import { groupOwned, type Owned } from '../domain/collection';
-import { DEFAULT_SETTINGS, type Binder, type CollectionItem, type PriceHistory, type SealedItem, type Settings, type WishlistItem } from '../domain/types';
+import { DEFAULT_SETTINGS, type Binder, type CollectionItem, type Deck, type PriceHistory, type SealedItem, type Settings, type WishlistItem } from '../domain/types';
+import { ownedPerCode } from '../domain/deck';
 import { portfolioDay, pricingFor, targetHit, type Pricing } from '../domain/value';
 import { StaticCatalogSource } from './catalogSource';
 import { CollectionRepo } from './collectionRepo';
@@ -23,6 +24,9 @@ export interface AppState {
   /** Desejos cujo preço chegou ao alvo. */
   hits: ReadonlySet<string>;
   binders: Binder[];
+  decks: Deck[];
+  /** Cópias por código, somando as variantes. */
+  ownedByCode: ReadonlyMap<string, number>;
   pricing: Pricing;
   settings: Settings;
   sync: { busy: boolean; error: string | null; run: () => Promise<void> };
@@ -72,6 +76,7 @@ export function AppProvider({ children, fallback }: { children: ReactNode; fallb
   const sealed = useLiveQuery(repo.sealed, []);
   const wishlist = useLiveQuery(repo.wishlist, []);
   const binders = useLiveQuery(repo.binders, []);
+  const decks = useLiveQuery(repo.decks, []);
   const manual = useLiveQuery(repo.manual, []);
 
   const catalog = stored?.catalog;
@@ -84,11 +89,11 @@ export function AppProvider({ children, fallback }: { children: ReactNode; fallb
     [prices, manual, usdBrl, fx, currency],
   );
   const value = useMemo(
-    () => (index && stored && items && settings && sealed && wishlist && binders && pricing ? {
-      index, stored, items, owned, ownedIds: new Set(owned.keys()), settings, sealed, wishlist, binders, pricing,
+    () => (index && stored && items && settings && sealed && wishlist && binders && decks && pricing ? {
+      index, stored, items, owned, ownedIds: new Set(owned.keys()), settings, sealed, wishlist, binders, decks, pricing, ownedByCode: ownedPerCode(index, owned),
       hits: new Set(wishlist.filter((w) => targetHit(pricing, w)).map((w) => w.printingId)), sync: { busy, error, run },
     } : null),
-    [index, stored, items, owned, settings, sealed, wishlist, binders, pricing, busy, error, run],
+    [index, stored, items, owned, settings, sealed, wishlist, binders, decks, pricing, busy, error, run],
   );
   useDailySnapshot(pricing, items, sealed);
 

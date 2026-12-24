@@ -171,11 +171,24 @@ export interface Binder {
   updatedAt: string;
 }
 
+export interface DeckCard { code: string; name: string; quantity: number }
+/** Deck guarda códigos, não variantes: para jogar, qualquer arte da carta serve. */
+export interface Deck {
+  id: string;
+  name: string;
+  format: 'standard' | 'extra';
+  leader: { code: string; name: string } | null;
+  cards: DeckCard[];
+  note: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** Retrato do dia. Guarda as duas moedas com o câmbio daquele dia. */
 export interface PortfolioDay { date: string; brl: number | null; usd: number | null; costBrl: number | null; costUsd: number | null; copies: number }
 
 /** Tudo o que é do usuário e entra no backup. */
-export interface UserData { items: CollectionItem[]; sealed: SealedItem[]; wishlist: WishlistItem[]; binders: Binder[]; manual: ManualPrice[]; days: PortfolioDay[] }
+export interface UserData { items: CollectionItem[]; sealed: SealedItem[]; wishlist: WishlistItem[]; binders: Binder[]; decks: Deck[]; manual: ManualPrice[]; days: PortfolioDay[] }
 
 export interface Settings {
   theme: 'auto' | 'light' | 'dark';

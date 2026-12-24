@@ -1,3 +1,4 @@
+import { changeCopies, newDeck } from '../domain/deck';
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CatalogSource } from '../data/catalogSource';
@@ -80,6 +81,7 @@ describe('dados da Fase 2', () => {
   it('exportar e substituir devolve tudo igual', async () => {
     await repo.quickAdd(e('x:101'));
     await repo.saveBinder(newBinder('A', 3));
+    await repo.saveDeck(newDeck('Deck', 'extra', {}, '2099-01-01T00:00:00Z', 'd1'));
     await repo.setManual('x:101', 9);
     await repo.saveDay(day('2099-01-01', 1));
     const all = await repo.exportAll();
@@ -87,6 +89,11 @@ describe('dados da Fase 2', () => {
     await repo.setManual('x:103', 5);
     await repo.importData(all, 'replace');
     expect(await repo.exportAll()).toEqual(all);
+  });
+  it('toques seguidos num deck não se perdem', async () => {
+    await repo.saveDeck(newDeck('Deck', 'extra', {}, '2099-01-01T00:00:00Z', 'd1'));
+    await Promise.all([1, 1, 1, -1].map((by) => repo.editDeck('d1', (d) => changeCopies(d, { code: 'OP91-002', name: 'M' }, by))));
+    expect((await repo.decks())[0]!.cards).toEqual([{ code: 'OP91-002', name: 'M', quantity: 2 }]);
   });
   it('backup antigo não apaga o que ele não conhece', async () => {
     await repo.saveBinder(newBinder('A', 3));

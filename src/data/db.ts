@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Binder, Catalog, CollectionItem, ManualPrice, Manifest, PortfolioDay, PriceFile, PriceHistory, SealedItem, Settings, WishlistItem } from '../domain/types';
+import type { Binder, Catalog, CollectionItem, Deck, ManualPrice, Manifest, PortfolioDay, PriceFile, PriceHistory, SealedItem, Settings, WishlistItem } from '../domain/types';
 
 /** Dois bancos de propósito: atualizar ou apagar o catálogo não tem como tocar na coleção. */
 export interface StoredCatalog { key: 'current'; manifest: Manifest; catalog: Catalog; prices: PriceFile; checkedAt: string }
@@ -25,11 +25,13 @@ export class CollectionDb extends Dexie {
   binders!: EntityTable<Binder, 'id'>;
   manual!: EntityTable<ManualPrice, 'id'>;
   days!: EntityTable<PortfolioDay, 'date'>;
+  decks!: EntityTable<Deck, 'id'>;
   constructor(name = 'conves-colecao') {
     super(name);
     this.version(1).stores({ items: 'id, printingId', settings: 'key' });
     this.version(2).stores({ sealed: 'id, productId', wishlist: 'printingId', binders: 'id', manual: 'id', days: 'date' })
       .upgrade((tx) => tx.table('items').toCollection().modify((i: CollectionItem) => { i.valueBrl ??= null; }));
+    this.version(3).stores({ decks: 'id' });
   }
 }
 

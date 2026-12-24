@@ -1,6 +1,6 @@
 import {
   CONDITIONS, CURRENCIES, DEFAULT_SETTINGS, GRADERS, LANGUAGES,
-  type Binder, type Catalog, type CollectionItem, type FxRate, type ManualPrice, type Manifest, type PortfolioDay, type PriceFile, type PriceHistory, type SealedItem, type Settings, type WishlistItem,
+  type Binder, type Catalog, type CollectionItem, type Deck, type FxRate, type ManualPrice, type Manifest, type PortfolioDay, type PriceFile, type PriceHistory, type SealedItem, type Settings, type WishlistItem,
 } from './types';
 
 type Obj = Record<string, unknown>;
@@ -85,6 +85,23 @@ export function parseBinder(v: unknown): Binder | string {
   }
   const now = new Date().toISOString();
   return { id: str(v.id), name: str(v.name), cols: v.cols, slots, createdAt: str(v.createdAt) || now, updatedAt: str(v.updatedAt) || now };
+}
+
+export function parseDeckRecord(v: unknown): Deck | string {
+  if (!isObj(v) || !str(v.id) || !str(v.name)) return 'sem identificador ou nome';
+  if (!oneOf(['standard', 'extra'], v.format)) return 'formato de jogo inválido';
+  if (v.leader !== null && !(isObj(v.leader) && str(v.leader.code))) return 'Leader inválido';
+  if (!Array.isArray(v.cards)) return 'sem a lista de cartas';
+  const cards = new Map<string, Deck['cards'][number]>();
+  for (const c of v.cards as unknown[]) {
+    if (!isObj(c) || !str(c.code) || !isQuantity(c.quantity) || cards.has(str(c.code))) return 'carta inválida ou repetida';
+    cards.set(str(c.code), { code: str(c.code), name: str(c.name), quantity: c.quantity });
+  }
+  const now = new Date().toISOString();
+  return {
+    id: str(v.id), name: str(v.name), format: v.format, leader: isObj(v.leader) ? { code: str(v.leader.code), name: str(v.leader.name) } : null,
+    cards: [...cards.values()], note: str(v.note), createdAt: str(v.createdAt) || now, updatedAt: str(v.updatedAt) || now,
+  };
 }
 
 export function parseManual(v: unknown): ManualPrice | string {

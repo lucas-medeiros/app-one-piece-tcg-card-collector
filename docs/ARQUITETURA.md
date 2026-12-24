@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado na Fase 2 (24/12/2026).
+Atualizado na Fase 3 (24/12/2026).
 
 ## Visão geral
 
@@ -20,12 +20,16 @@ flowchart LR
     SRC["CatalogSource<br/>(adaptador)"] --> SYNC["sync.ts"] --> DB1[("IndexedDB<br/>conves-catalogo")]
     DB2[("IndexedDB<br/>conves-colecao")]
     VAL["domain/value.ts<br/>(preço, lucro, variações)"]
+    REG["domain/regulation.ts<br/>(banidas, pares, blocos)"] --> DECK["domain/deck.ts<br/>(regras, números, o que falta)"]
     DB1 --> UI["Interface React"]
+    DB1 --> DECK
+    DB2 --> DECK --> UI
+    VAL -->|"preços"| DECK
     DB1 --> VAL
     DB2 --> VAL --> UI
     VAL -->|"retrato diário"| DB2
     DB2 <--> UI
-    UI <--> FILES["CSV / JSON"]
+    UI <--> FILES["CSV / JSON<br/>lista de deck em texto"]
   end
   PAGES --> SW --> UI
   PAGES --> SRC
@@ -42,7 +46,7 @@ Não há servidor, conta nem chave de API.
 | Dados locais | IndexedDB com Dexie |
 | Grade | TanStack Virtual: só as linhas visíveis existem na página |
 | Offline | vite-plugin-pwa (Workbox); até 4.000 imagens em cache |
-| Gráficos | SVG próprio (`src/ui/LineChart.tsx`), sem biblioteca |
+| Gráficos | SVG e CSS próprios (`LineChart.tsx`, `DeckCharts.tsx`), sem biblioteca |
 | Histórico na geração | 7zip-bin, para abrir os arquivos diários do TCGCSV |
 | Testes e lint | Vitest, fake-indexeddb, oxlint |
 | Publicação | GitHub Actions e GitHub Pages |
@@ -51,7 +55,7 @@ Não há servidor, conta nem chave de API.
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/domain` | Regras puras, sem React nem banco: tipos, progresso, filtros, valor, pastas, CSV, backup |
+| `src/domain` | Regras puras, sem React nem banco: tipos, progresso, filtros, valor, pastas, decks, CSV, backup |
 | `src/data` | Bancos, adaptador do catálogo, sincronização, repositório da coleção |
 | `src/pages`, `src/ui` | Telas e componentes |
 | `scripts/catalog` | Download e normalização do catálogo; roda na Action, nunca no app |
@@ -75,6 +79,7 @@ Não há servidor, conta nem chave de API.
 - `SealedItem`: selado, com quantidade, preço pago, data e local.
 - `WishlistItem`: um por impressão, com prioridade e preço-alvo.
 - `Binder`: nome, 3 ou 4 colunas e a sequência de bolsos; não altera a coleção.
+- `Deck`: nome, formato (Standard ou Extra), Leader e `DeckCard` (código, nome e quantidade); não altera a coleção.
 - `ManualPrice`: preço em reais informado para uma impressão ou selado.
 - `PortfolioDay`: valor e custo do dia, em real e dólar.
 - `Settings`: tema, moeda, câmbio informado, cópias para guardar.
@@ -93,6 +98,11 @@ Não há servidor, conta nem chave de API.
 - **Altas e baixas usam o câmbio de hoje nas duas pontas.** Medem a carta, não o dólar. Os gráficos usam o câmbio de cada data.
 - **Datas do histórico.** Os últimos 13 domingos, o dia 1º de 12 meses e os pontos de 1, 7, 30 e 90 dias. Cada dia já baixado para o catálogo vira histórico, então a Action quase não busca arquivos antigos.
 - **Câmbio na Action, não no app.** Evita depender de outra rede no celular. Um câmbio informado em Ajustes tem prioridade.
+- **Deck guarda códigos, não variantes.** Para jogar, qualquer arte serve. Por isso "o que falta" soma todas as variantes que o usuário tem, e o custo usa a mais barata de cada código.
+- **Regulamento separado do código.** Banidas, pares e blocos ficam em `regulation.ts`, transcritos das páginas oficiais e com a data de conferência na tela. O app não consulta o site oficial sozinho.
+- **Restrições do Leader saem do texto da carta.** Alguns Leaders limitam tipo ou custo, ou usam menos DON!!, e algumas cartas aceitam qualquer número de cópias. Ler o texto cobre também cartas futuras com a mesma redação. Redação desconhecida gera aviso.
+- **Validar não impede de salvar.** Um deck incompleto ou irregular pode ser guardado; a tela lista o que está errado.
+- **Bloco desconhecido é aviso, não erro.** A fonte do catálogo não informa o bloco das cartas.
 - **Backup é tudo ou nada; CSV aproveita as linhas boas** e lista as ruins.
 - **Correções manuais.** `scripts/catalog/corrections.json` conserta erros da fonte em atributos que afetam filtros e decks.
 
@@ -103,5 +113,8 @@ Não há servidor, conta nem chave de API.
 - Graduada sem valor próprio conta pelo preço da carta sem graduação; a tela avisa.
 - O retrato diário só é gravado nos dias em que o app é aberto.
 - O tipo dos selados vem do nome do produto e pode errar em casos raros.
+- A lista de banidas precisa ser atualizada à mão em `regulation.ts` quando sair uma nova.
+- 27 promos e os sets ainda não lançados estão sem bloco confirmado.
+- "O que falta" olha um deck por vez: a mesma cópia conta em todos os decks que a usam.
 - Algumas cartas não têm imagem na fonte, e outras trazem a marca "SAMPLE".
 - A fonte tem erros pontuais de digitação. Para corrigir um, edite `corrections.json`.

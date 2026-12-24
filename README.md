@@ -1,6 +1,6 @@
 # Convés
 
-App pessoal para controlar uma coleção de One Piece Card Game. Roda no navegador, instala no celular, mostra quanto ela vale, funciona sem internet e não tem conta nem mensalidade. A coleção fica só no seu aparelho.
+App pessoal para controlar uma coleção de One Piece Card Game. Roda no navegador, instala no celular, mostra quanto ela vale, monta e confere decks, funciona sem internet e não tem conta nem mensalidade. A coleção fica só no seu aparelho.
 
 > Projeto não oficial, sem afiliação com Bandai, Shueisha ou Toei Animation. O repositório não contém textos, preços nem imagens de cartas.
 
@@ -21,7 +21,7 @@ Sem internet, `npm run catalog:sample` cria um catálogo pequeno com cartas fict
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | Testes de progresso, filtros, valor, histórico, câmbio, pastas, CSV, backup, sincronização e normalização |
+| `npm test` | Testes de progresso, filtros, valor, histórico, câmbio, pastas, decks, CSV, backup, sincronização e normalização |
 | `npm run lint` | Verificação estática |
 | `npm run build` | Checa tipos e gera `dist/` |
 | `npm run preview` | Serve o `dist/`, com o modo offline ativo |
@@ -46,7 +46,7 @@ Instale antes de cadastrar a coleção: no iPhone, o app instalado e o Safari gu
 
 ## Backup
 
-Em **Ajustes**, *Fazer backup (JSON)* salva tudo: cartas, selados, desejos, pastas, preços informados e o registro diário de valor. Para restaurar ou levar a outro aparelho, use *Importar arquivo*. O CSV leva só as cartas e serve para editar em planilha: ao reimportar, a coluna `id_lote` atualiza os lotes em vez de duplicar.
+Em **Ajustes**, *Fazer backup (JSON)* salva tudo: cartas, selados, desejos, pastas, decks, preços informados e o registro diário de valor. Para restaurar ou levar a outro aparelho, use *Importar arquivo*. O CSV leva só as cartas e serve para editar em planilha: ao reimportar, a coluna `id_lote` atualiza os lotes em vez de duplicar.
 
 CSV mínimo:
 
@@ -58,4 +58,22 @@ ST01-012;1
 
 Outras colunas aceitas: `variante`, `set`, `idioma` (EN, JP), `acabamento` (normal, foil), `condicao` (NM, LP, MP, HP, DMG), `graduadora` (PSA, BGS, CGC), `nota`, `preco_pago`, `moeda` (BRL, USD), `data`, `local`, `observacao`, `valor_atual_brl`.
 
-Backups da Fase 1 continuam valendo.
+Backups das fases anteriores continuam valendo.
+
+## Decks: quando sair uma lista de banidas nova
+
+As regras que mudam ficam em um arquivo só, `src/domain/regulation.ts`, com os links oficiais no topo:
+
+- `banned`, `pairs` e `restricted`: cartas banidas, pares proibidos e cartas com limite menor.
+- `blocks`: o bloco de cada set novo. Sem isso, o app avisa "Bloco não confirmado", mas não bloqueia a carta.
+- `blockOverrides`: promos e cartas que mudaram de bloco.
+- `effectiveFrom` e `checkedAt`: datas mostradas na tela do deck.
+
+Depois do push na `main`, o app se atualiza sozinho. A troca anual de blocos do Standard, em 1º de abril, já é automática.
+
+A lista em texto usa o formato do OPTCGSim, uma carta por linha:
+
+```
+1xOP01-001
+4xOP01-016
+```
