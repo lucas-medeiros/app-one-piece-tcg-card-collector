@@ -1,6 +1,6 @@
 import {
   CONDITIONS, CURRENCIES, DEFAULT_SETTINGS, GRADERS, LANGUAGES, RESULTS,
-  type Binder, type Catalog, type CollectionItem, type Deck, type FxRate, type ManualPrice, type Manifest, type Match, type PortfolioDay, type PriceFile, type PriceHistory, type SealedItem, type Settings, type WishlistItem,
+  type Binder, type Catalog, type CollectionItem, type Deck, type FxRate, type ManualPrice, type Manifest, type Match, type PortfolioDay, type PriceFile, type PriceHistory, type Sale, type SealedItem, type Settings, type WishlistItem,
 } from './types';
 
 type Obj = Record<string, unknown>;
@@ -112,6 +112,18 @@ export function parseMatch(v: unknown): Match | string {
   if (!isIsoDate(str(v.date))) return 'data inválida';
   const leader = (x: unknown) => (isObj(x) && str(x.code) ? { code: str(x.code), name: str(x.name) } : null);
   return { id: str(v.id), deckId: str(v.deckId), deck: { name: str(v.deck.name), leader: leader(v.deck.leader) }, opponent: leader(v.opponent), result: v.result, first: v.first, date: str(v.date), note: str(v.note), createdAt: str(v.createdAt) || new Date().toISOString(), ...(str(v.updatedAt) && { updatedAt: str(v.updatedAt) }) };
+}
+
+export function parseSale(v: unknown): Sale | string {
+  if (!isObj(v) || !str(v.id)) return 'sem identificador';
+  if (!amount(v.price) || !amount(v.fees) || !oneOf(CURRENCIES, v.currency)) return 'valor da venda inválido';
+  if (!isIsoDate(str(v.date))) return 'data inválida';
+  if (v.usdBrl !== null && !(amount(v.usdBrl) && v.usdBrl > 0)) return 'câmbio inválido';
+  const now = new Date().toISOString();
+  const sale = { id: str(v.id), price: v.price, currency: v.currency, fees: v.fees, date: str(v.date), note: str(v.note), usdBrl: v.usdBrl, createdAt: str(v.createdAt) || now, updatedAt: str(v.updatedAt) || now };
+  if (v.kind === 'card') { const lot = parseItem(v.lot); return typeof lot === 'string' ? lot : { ...sale, kind: 'card', lot }; }
+  if (v.kind === 'sealed') { const lot = parseSealed(v.lot); return typeof lot === 'string' ? lot : { ...sale, kind: 'sealed', lot }; }
+  return 'tipo de venda inválido';
 }
 
 export function parseManual(v: unknown): ManualPrice | string {

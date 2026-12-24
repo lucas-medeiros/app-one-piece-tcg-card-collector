@@ -204,11 +204,33 @@ export interface Match {
   updatedAt?: string;
 }
 
+/** O que muda numa venda depois de registrada. */
+export interface SaleTerms {
+  /** Recebido por cópia, antes das taxas. */
+  price: number;
+  currency: Currency;
+  /** Taxas e frete pagos pelo vendedor, na venda toda. */
+  fees: number;
+  date: string; // AAAA-MM-DD
+  note: string;
+}
+/**
+ * Cópias que saíram da coleção por venda. `lot` é o lote como estava, com a quantidade vendida:
+ * dele saem o custo e, se a venda for desfeita, a carta de volta.
+ */
+export type Sale = SaleTerms & {
+  id: string;
+  /** Reais por dólar no dia do registro. O lucro da venda não muda com o dólar de amanhã. */
+  usdBrl: number | null;
+  createdAt: string;
+  updatedAt: string;
+} & ({ kind: 'card'; lot: CollectionItem } | { kind: 'sealed'; lot: SealedItem });
+
 /** Retrato do dia. Guarda as duas moedas com o câmbio daquele dia. */
 export interface PortfolioDay { date: string; brl: number | null; usd: number | null; costBrl: number | null; costUsd: number | null; copies: number }
 
 /** Tudo o que é do usuário e entra no backup. */
-export interface UserData { items: CollectionItem[]; sealed: SealedItem[]; wishlist: WishlistItem[]; binders: Binder[]; decks: Deck[]; matches: Match[]; manual: ManualPrice[]; days: PortfolioDay[] }
+export interface UserData { items: CollectionItem[]; sealed: SealedItem[]; wishlist: WishlistItem[]; binders: Binder[]; decks: Deck[]; matches: Match[]; sales: Sale[]; manual: ManualPrice[]; days: PortfolioDay[] }
 
 export interface Settings {
   theme: 'auto' | 'light' | 'dark';

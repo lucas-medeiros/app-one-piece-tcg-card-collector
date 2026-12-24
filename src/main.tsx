@@ -12,6 +12,7 @@ import { DecksPage } from './pages/DecksPage';
 import { MatchesPage } from './pages/MatchesPage';
 import { ScanPage } from './pages/ScanPage';
 import { SealedPage } from './pages/SealedPage';
+import { SalesPage } from './pages/SalesPage';
 import { SearchPage } from './pages/SearchPage';
 import { DonPage, SetPage } from './pages/SetPage';
 import { SetsPage } from './pages/SetsPage';
@@ -45,7 +46,7 @@ function Shell() {
   return (
     <>
       <nav className="nav" aria-label="Principal">{NAV.map(([to, text, icon]) => {
-        const inside = (to === '/' && /^\/(sets|don)/.test(pathname)) || (to === '/decks' && /^\/(decks\/|partidas)/.test(pathname)) || (to === '/colecao' && /^\/(lote|scanner|pastas|selados|desejos|trocas)/.test(pathname));
+        const inside = (to === '/' && /^\/(sets|don)/.test(pathname)) || (to === '/decks' && /^\/(decks\/|partidas)/.test(pathname)) || (to === '/valor' && pathname === '/vendas') || (to === '/colecao' && /^\/(lote|scanner|pastas|selados|desejos|trocas)/.test(pathname));
         return <NavLink key={to} to={to} end className={({ isActive }) => (isActive || inside ? 'on' : '')}><span className="nav-icon"><Icon name={icon} />{to === '/colecao' && hits.size > 0 && <i />}{to === '/ajustes' && stuck && <i />}</span>{text}{to === '/colecao' && hits.size > 0 && <span className="sr">, desejo no preço-alvo</span>}{to === '/ajustes' && stuck && <span className="sr">, sincronização parada</span>}</NavLink>;
       })}</nav>
       <Routes>
@@ -65,6 +66,7 @@ function Shell() {
         <Route path="/decks/:id" element={<DeckPage />} />
         <Route path="/partidas" element={<MatchesPage />} />
         <Route path="/valor" element={<ValuePage />} />
+        <Route path="/vendas" element={<SalesPage />} />
         <Route path="/ajustes" element={<SettingsPage />} />
         <Route path="*" element={<SetsPage />} />
       </Routes>

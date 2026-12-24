@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
 import type { CloudErrorKind } from './github';
-import type { Binder, Catalog, CollectionItem, Deck, ManualPrice, Manifest, Match, PortfolioDay, PriceFile, PriceHistory, SealedItem, Settings, UserData, WishlistItem } from '../domain/types';
+import type { Binder, Catalog, CollectionItem, Deck, ManualPrice, Manifest, Match, PortfolioDay, PriceFile, PriceHistory, Sale, SealedItem, Settings, UserData, WishlistItem } from '../domain/types';
 
 /** Dois bancos de propósito: atualizar ou apagar o catálogo não tem como tocar na coleção. */
 export interface StoredCatalog { key: 'current'; manifest: Manifest; catalog: Catalog; prices: PriceFile; checkedAt: string }
@@ -33,6 +33,7 @@ export class CollectionDb extends Dexie {
   days!: EntityTable<PortfolioDay, 'date'>;
   decks!: EntityTable<Deck, 'id'>;
   matches!: EntityTable<Match, 'id'>;
+  sales!: EntityTable<Sale, 'id'>;
   cloud!: Table<CloudLink | CloudBase, 'link' | 'base'>;
   constructor(name = 'conves-colecao') {
     super(name);
@@ -42,6 +43,7 @@ export class CollectionDb extends Dexie {
     this.version(3).stores({ decks: 'id' });
     this.version(4).stores({ matches: 'id' });
     this.version(5).stores({ cloud: 'key' });
+    this.version(6).stores({ sales: 'id' });
   }
 }
 

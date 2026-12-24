@@ -14,6 +14,7 @@ const PATHS = {
   light: 'M13 3 5 14h6l-1 7 8-11h-6l1-7Z',
   share: 'M12 15V3m0 0L8 7m4-4 4 4M5 12v7a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7',
   trophy: 'M8 4h8v6a4 4 0 0 1-8 0V4Zm0 2H4v1a4 4 0 0 0 4 4m8-5h4v1a4 4 0 0 1-4 4m-4 3v4m-4 2h8',
+  tag: 'M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9Zm5-4h.01',
 } as const;
 
 export function Icon({ name }: { name: keyof typeof PATHS }) {

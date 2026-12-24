@@ -258,3 +258,4 @@ a.row { color: inherit; text-decoration: none; } .row-text .error, .lack { font-
 .share-pages { display: grid; gap: 12px; } .share-pages img { width: 100%; max-width: 460px; justify-self: center; border-radius: 8px; border: 1px solid var(--line); }
 div.row { cursor: default; } .match[data-result='win'] .row-value b { color: var(--deep); } .match[data-result='loss'] .row-value b { color: var(--mark); } .chips small { opacity: .75; }
 .steps { display: grid; gap: 12px; padding-left: 20px; list-style: decimal; } .steps small { display: block; margin-top: 2px; color: var(--soft); font-size: .86rem; }
+.pick-lot { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; } .pick-lot legend { font-size: .86rem; font-weight: 600; margin-bottom: 4px; } .sale-result { font-variant-numeric: tabular-nums; }

@@ -11,6 +11,7 @@ import { usePlaces } from '../ui/CardSheet';
 import { Icon } from '../ui/Icon';
 import { date, plural, SEALED } from '../ui/labels';
 import { ManualPrice } from '../ui/ManualPrice';
+import { SaleForm } from '../ui/SaleForm';
 import { Sheet } from '../ui/Sheet';
 import { CollectionNav } from '../ui/Subnav';
 import { useMoney } from '../ui/useMoney';
@@ -78,6 +79,7 @@ function SealedSheet({ editing: { product: p, setCode, item }, product, onClose 
   const [f, setF] = useState({ quantity: String(item?.quantity ?? 1), paid: item?.pricePaid != null ? String(item.pricePaid).replace('.', ',') : '', currency: item?.currency ?? ('BRL' as Currency), acquiredAt: item?.acquiredAt ?? '', location: item?.location ?? '', note: item?.note ?? '' });
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [selling, setSelling] = useState(false);
   const set = (patch: Partial<typeof f>) => setF((x) => ({ ...x, ...patch }));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -106,8 +108,10 @@ function SealedSheet({ editing: { product: p, setCode, item }, product, onClose 
           {error && <p className="error wide" role="alert">{error}</p>}
         </div>
         <div className="actions"><button type="submit" className="btn primary">{item ? 'Salvar alterações' : 'Adicionar'}</button><button type="button" className="btn" onClick={onClose}>Cancelar</button>
+          {item && <button type="button" className="btn" onClick={() => setSelling(true)}><Icon name="tag" />Vender</button>}
           {item && <button type="button" className="btn danger" onClick={() => (confirming ? void repo.removeSealed(item.id).then(() => { toast('Selado excluído'); onClose(); }) : setConfirming(true))}>{confirming ? 'Confirmar exclusão' : 'Excluir'}</button>}</div>
       </form>
+      {selling && item && <SaleForm from={{ kind: 'sealed', lots: [item] }} onClose={() => setSelling(false)} onSold={onClose} />}
     </Sheet>
   );
 }

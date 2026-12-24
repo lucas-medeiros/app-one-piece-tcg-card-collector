@@ -1,6 +1,6 @@
 # Convés
 
-App pessoal para controlar uma coleção de One Piece Card Game. Roda no navegador, instala no celular, mostra quanto ela vale, monta e confere decks, registra partidas, lê cartas pela câmera, funciona sem internet e não tem conta nem mensalidade. A coleção fica só no seu aparelho, a menos que você ligue a sincronização com um repositório privado seu.
+App pessoal para controlar uma coleção de One Piece Card Game. Roda no navegador, instala no celular, mostra quanto ela vale, registra vendas, monta e confere decks, registra partidas, lê cartas pela câmera, funciona sem internet e não tem conta nem mensalidade. A coleção fica só no seu aparelho, a menos que você ligue a sincronização com um repositório privado seu.
 
 > Projeto não oficial, sem afiliação com Bandai, Shueisha ou Toei Animation. O repositório não contém textos, preços nem imagens de cartas.
 
@@ -21,7 +21,7 @@ Sem internet, `npm run catalog:sample` cria um catálogo pequeno com cartas fict
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | Testes de progresso, filtros, valor, histórico, câmbio, pastas, decks, leitura do scanner, trocas, compartilhamento, partidas, CSV, backup, sincronização entre aparelhos, atualização do catálogo e normalização |
+| `npm test` | Testes de progresso, filtros, valor, vendas, custo para completar set, histórico, câmbio, pastas, decks, leitura do scanner, trocas, compartilhamento, partidas, CSV, backup, sincronização entre aparelhos, atualização do catálogo e normalização |
 | `npm run lint` | Verificação estática |
 | `npm run build` | Checa tipos e gera `dist/` |
 | `npm run preview` | Serve o `dist/`, com o modo offline ativo |
@@ -53,6 +53,18 @@ Em **Coleção → Scanner**, encaixe os cantos de baixo da carta na moldura. O 
 - **Várias cópias da mesma carta:** toque em +, ou tire a carta da moldura antes de mostrar a próxima.
 - **Não leu:** use **Foto** ou digite o código ali mesmo. Letras vazadas e códigos sobre a ilustração são os casos mais difíceis.
 - **Câmera negada:** libere nos ajustes do navegador. No iPhone, em Ajustes → Apps → Safari → Câmera.
+
+## Vendas
+
+Abra a carta em **Coleção**, ou o produto em **Selados**, e toque em **Vender**. As cópias saem da coleção, e o resultado fica em **Valor → Vendas**.
+
+- O lucro só aparece se o lote tiver **preço pago**. Sem ele, a venda entra apenas no total recebido.
+- As taxas são da venda toda, não por cópia.
+- Errou? Toque na venda para corrigir, ou use **Desfazer venda** para devolver as cartas.
+
+## Completar um set
+
+A página do set mostra quanto custa o que falta, conforme o modo escolhido: no **básico**, a variante mais barata de cada código; no **master**, todas as impressões. Toque no valor ou em **Lista** para ver carta por carta, mandar tudo para os desejos ou copiar em texto. É preço de mercado, sem frete nem impostos.
 
 ## Trocas
 
@@ -89,7 +101,7 @@ A mesma coleção no celular e no computador, guardada em um repositório **priv
 
 ## Backup
 
-Em **Ajustes**, *Fazer backup (JSON)* salva tudo: cartas, selados, desejos, pastas, decks, partidas, preços informados e o registro diário de valor. Para restaurar ou levar a outro aparelho, use *Importar arquivo*. O CSV leva só as cartas e serve para editar em planilha: ao reimportar, a coluna `id_lote` atualiza os lotes em vez de duplicar.
+Em **Ajustes**, *Fazer backup (JSON)* salva tudo: cartas, selados, desejos, pastas, decks, partidas, vendas, preços informados e o registro diário de valor. Para restaurar ou levar a outro aparelho, use *Importar arquivo*. O CSV leva só as cartas e serve para editar em planilha: ao reimportar, a coluna `id_lote` atualiza os lotes em vez de duplicar.
 
 CSV mínimo:
 

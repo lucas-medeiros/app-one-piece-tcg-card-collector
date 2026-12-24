@@ -1,9 +1,9 @@
 import type { Table } from 'dexie';
 import type { CloudBase, CloudLink, CollectionDb } from './db';
-import { DEFAULT_SETTINGS, type Binder, type CollectionItem, type Deck, type Match, type PortfolioDay, type SealedItem, type Settings, type UserData, type WishlistItem } from '../domain/types';
+import { DEFAULT_SETTINGS, type Binder, type CollectionItem, type Deck, type Match, type PortfolioDay, type Sale, type SaleTerms, type SealedItem, type Settings, type UserData, type WishlistItem } from '../domain/types';
 import type { Entry } from '../domain/catalogIndex';
 import { isPlain, newItem, type ItemDetails } from '../domain/collection';
-import { normalize, rowsById, same, TABLES } from '../domain/merge';
+import { NO_DATA, normalize, rowsById, same, TABLES } from '../domain/merge';
 import { parseSettings } from '../domain/validate';
 
 export interface TradeChange { take: { lotId: string; quantity: number }[]; add: { entry: Entry; details: Partial<ItemDetails> }[]; unwish: string[] }
@@ -82,6 +82,13 @@ export class CollectionRepo {
 
   wishlist = () => this.db.wishlist.toArray();
   saveWish = (w: WishlistItem) => this.db.wishlist.put({ ...w, updatedAt: new Date().toISOString() });
+  /** Acrescenta de uma vez, sem mexer no que já estava na lista. */
+  addWishes = (list: WishlistItem[]) =>
+    this.db.transaction('rw', this.db.wishlist, async () => {
+      const there = new Set(await this.db.wishlist.toCollection().primaryKeys()), now = new Date().toISOString();
+      await this.db.wishlist.bulkPut(list.filter((w) => !there.has(w.printingId)).map((w) => ({ ...w, updatedAt: now })));
+    });
+  removeWishes = (ids: string[]) => this.db.wishlist.bulkDelete(ids);
   removeWish = (printingId: string) => this.db.wishlist.delete(printingId);
 
   binders = () => this.db.binders.toArray();
@@ -108,6 +115,38 @@ export class CollectionRepo {
   saveMatch = (m: Match) => this.db.matches.put({ ...m, updatedAt: new Date().toISOString() });
   removeMatch = (id: string) => this.db.matches.delete(id);
 
+  sales = () => this.db.sales.toArray();
+  /** Tira as cópias do lote e registra a venda, tudo ou nada. */
+  sell = (kind: Sale['kind'], lotId: string, quantity: number, terms: SaleTerms, usdBrl: number | null): Promise<Sale> =>
+    this.db.transaction('rw', this.db.items, this.db.sealed, this.db.sales, async () => {
+      const table = (kind === 'card' ? this.db.items : this.db.sealed) as unknown as Table<Sale['lot'], string>;
+      const lot = await table.get(lotId), now = new Date().toISOString();
+      if (!lot || quantity < 1 || lot.quantity < quantity) throw new Error('Você não tem essa quantidade neste lote.');
+      if (lot.quantity === quantity) await table.delete(lotId);
+      else await table.put({ ...lot, quantity: lot.quantity - quantity, updatedAt: now });
+      const sale = { ...terms, id: crypto.randomUUID(), kind, lot: { ...lot, quantity }, usdBrl, createdAt: now, updatedAt: now } as Sale;
+      await this.db.sales.add(sale);
+      return sale;
+    });
+  editSale = (id: string, terms: SaleTerms) =>
+    this.db.transaction('rw', this.db.sales, async () => {
+      const s = await this.db.sales.get(id);
+      if (s) await this.db.sales.put({ ...s, ...terms, updatedAt: new Date().toISOString() });
+    });
+  /** Devolve as cópias à coleção e apaga a venda. Se o lote ainda existe igual, soma nele; se mudou, volta como lote à parte. */
+  undoSale = (id: string) =>
+    this.db.transaction('rw', this.db.items, this.db.sealed, this.db.sales, async () => {
+      const s = await this.db.sales.get(id);
+      if (!s) return;
+      const table = (s.kind === 'card' ? this.db.items : this.db.sealed) as unknown as Table<Sale['lot'], string>;
+      const old = await table.get(s.lot.id), now = new Date().toISOString();
+      const bare = (l: Sale['lot']) => JSON.stringify(Object.entries({ ...l, quantity: 0, updatedAt: '' }).sort(([a], [b]) => a.localeCompare(b)));
+      if (!old) await table.add({ ...s.lot, updatedAt: now });
+      else if (bare(old) === bare(s.lot)) await table.put({ ...old, quantity: old.quantity + s.lot.quantity, updatedAt: now });
+      else await table.add({ ...s.lot, id: crypto.randomUUID(), updatedAt: now });
+      await this.db.sales.delete(id);
+    });
+
   manual = () => this.db.manual.toArray();
   /** null volta ao preço de mercado. */
   setManual = (id: string, brl: number | null) =>
@@ -118,14 +157,14 @@ export class CollectionRepo {
   saveDay = (d: PortfolioDay) => this.db.days.put(d);
 
   exportAll = async (): Promise<UserData> => {
-    const [items, sealed, wishlist, binders, decks, matches, manual, days] = await Promise.all([this.all(), this.sealed(), this.wishlist(), this.binders(), this.decks(), this.matches(), this.manual(), this.days()]);
-    return { items, sealed, wishlist, binders, decks, matches, manual, days };
+    const [items, sealed, wishlist, binders, decks, matches, sales, manual, days] = await Promise.all([this.all(), this.sealed(), this.wishlist(), this.binders(), this.decks(), this.matches(), this.sales(), this.manual(), this.days()]);
+    return { items, sealed, wishlist, binders, decks, matches, sales, manual, days };
   };
 
   /** merge: atualiza registros de mesmo id e acrescenta os novos. replace: troca as listas que vieram. O que não veio fica como está. Tudo ou nada. */
   importData = (data: Partial<UserData>, mode: 'merge' | 'replace') => {
-    const { items, sealed, wishlist, binders, decks, matches, manual, days } = this.db;
-    return this.db.transaction('rw', [items, sealed, wishlist, binders, decks, matches, manual, days], async () => {
+    const { items, sealed, wishlist, binders, decks, matches, sales, manual, days } = this.db;
+    return this.db.transaction('rw', [items, sealed, wishlist, binders, decks, matches, sales, manual, days], async () => {
       const put = async <T>(table: Table<T, string>, rows: T[] | undefined) => {
         if (!rows) return;
         if (mode === 'replace') await table.clear();
@@ -137,13 +176,18 @@ export class CollectionRepo {
       await put(binders, data.binders);
       await put(decks, data.decks);
       await put(matches, data.matches);
+      await put(sales, data.sales);
       await put(manual, data.manual);
       await put(days, data.days);
     });
   };
 
   cloudLink = async () => ((await this.db.cloud.get('link')) as CloudLink | undefined) ?? null;
-  cloudBase = async () => ((await this.db.cloud.get('base')) as CloudBase | undefined) ?? null;
+  /** Uma base gravada por uma versão anterior pode não ter todas as listas. */
+  cloudBase = async (): Promise<CloudBase | null> => {
+    const base = (await this.db.cloud.get('base')) as CloudBase | undefined;
+    return base ? { ...base, data: { ...NO_DATA, ...base.data } } : null;
+  };
   /** Mudar de repositório descarta a base: o estado em comum era com o outro. Trocar só o token a mantém. */
   connectCloud = (repo: string, token: string) =>
     this.db.transaction('rw', this.db.cloud, async () => {

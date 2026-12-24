@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado na Fase 4, parte 4: sincronização entre aparelhos (24/12/2026).
+Atualizado com vendas e custo para completar o set (24/12/2026).
 
 ## Visão geral
 
@@ -28,6 +28,10 @@ flowchart LR
     VAL -->|"preços"| TRADE["domain/trade.ts<br/>(dou x recebo)"] --> UI
     DB2 --> TRADE
     TRADE -->|"troca feita"| DB2
+    DB2 <-->|"vender, desfazer"| SALES["domain/sales.ts<br/>(lucro realizado)"] --> UI
+    VAL -->|"preços"| SETC["domain/completion.ts<br/>(custo do que falta no set)"] --> UI
+    DB1 --> SETC
+    DB2 --> SETC
     DB2 --> MATCH["domain/matches.ts<br/>(taxa de vitória)"] --> UI
     DB1 --> VAL
     DB2 --> VAL --> UI
@@ -95,6 +99,7 @@ Não há servidor, conta nem chave de API. A sincronização, opcional, usa um t
 - `Binder`: nome, 3 ou 4 colunas e a sequência de bolsos; não altera a coleção.
 - `Deck`: nome, formato (Standard ou Extra), Leader e `DeckCard` (código, nome e quantidade); não altera a coleção.
 - `Match`: uma partida, com resultado, quem começou, Leader do adversário, data e observação. Guarda nome e Leader do deck, e por isso continua legível se o deck for excluído.
+- `Sale`: uma venda, com preço por cópia, taxas, data e câmbio do dia do registro. Guarda uma cópia do lote vendido, de carta ou selado: dele saem o custo e a devolução, se for desfeita.
 - `ManualPrice`: preço em reais informado para uma impressão ou selado.
 - `PortfolioDay`: valor e custo do dia, em real e dólar.
 - `CloudLink` e `CloudBase`: repositório, token e último estado em comum com a nuvem. Ficam em tabela própria, fora do backup.
@@ -112,6 +117,10 @@ A fila do scanner, o zoom e a troca em andamento (`Trade`: cartas e dinheiro de 
 - **Toque rápido só mexe no lote simples.** Um lote com qualquer detalhe só muda pela ficha da carta.
 - **Ordem dos preços.** Valor do lote, depois preço informado para a carta, depois mercado convertido. Carta japonesa sem valor próprio fica sem preço, porque a fonte só cobre a versão em inglês.
 - **Lucro só de quem tem custo e preço.** Comparar o valor de tudo com o custo de uma parte daria um lucro falso.
+- **Venda guarda o câmbio.** O lucro de uma venda não muda com o dólar de amanhã. Vale o câmbio do dia do registro, mesmo que a data informada seja outra.
+- **Lucro da coleção e de vendas ficam separados.** Um muda com o mercado; o outro já aconteceu.
+- **Desfazer venda não apaga mudanças.** As cópias somam no lote de origem se ele continua igual; se mudou, voltam como lote à parte.
+- **Custo do set básico usa a variante mais barata dentro do set**, a mesma regra do progresso. Impressões de outros sets não contam.
 - **Dois gráficos de evolução.** "Registro diário" é o que o app gravou em cada dia de uso. "Cartas de hoje" refaz o valor dos itens atuais a preços passados, e por isso funciona desde o primeiro dia.
 - **Altas e baixas usam o câmbio de hoje nas duas pontas.** Medem a carta, não o dólar. Os gráficos usam o câmbio de cada data.
 - **Datas do histórico.** Os últimos 13 domingos, o dia 1º de 12 meses e os pontos de 1, 7, 30 e 90 dias. Cada dia já baixado para o catálogo vira histórico, então a Action quase não busca arquivos antigos.
@@ -144,7 +153,9 @@ A fila do scanner, o zoom e a troca em andamento (`Trade`: cartas e dinheiro de 
 ## Limites conhecidos
 
 - Catálogo e preços só da versão em inglês, sem preço por condição.
-- Custos em dólar são convertidos pelo câmbio de hoje, não pelo da compra.
+- Custos em dólar são convertidos pelo câmbio de hoje, não pelo da compra. Em vendas, pelo do dia do registro.
+- Cartas dadas em troca não entram no lucro de vendas.
+- O custo do set é soma de preços de mercado, sem frete, impostos nem diferença entre lojas.
 - Graduada sem valor próprio conta pelo preço da carta sem graduação; a tela avisa.
 - O retrato diário só é gravado nos dias em que o app é aberto.
 - O tipo dos selados vem do nome do produto e pode errar em casos raros.

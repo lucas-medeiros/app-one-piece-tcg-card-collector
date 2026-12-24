@@ -3,10 +3,10 @@ import { DEFAULT_SETTINGS, type Settings, type UserData } from './types';
 
 type Table = keyof UserData;
 const KEY: { [T in Table]: keyof UserData[T][number] & string } = {
-  items: 'id', sealed: 'id', wishlist: 'printingId', binders: 'id', decks: 'id', matches: 'id', manual: 'id', days: 'date',
+  items: 'id', sealed: 'id', wishlist: 'printingId', binders: 'id', decks: 'id', matches: 'id', sales: 'id', manual: 'id', days: 'date',
 };
 export const TABLES = Object.keys(KEY) as Table[];
-export const NO_DATA: UserData = { items: [], sealed: [], wishlist: [], binders: [], decks: [], matches: [], manual: [], days: [] };
+export const NO_DATA: UserData = { items: [], sealed: [], wishlist: [], binders: [], decks: [], matches: [], sales: [], manual: [], days: [] };
 
 type Row = object;
 const idOf = (t: Table, row: Row) => String((row as Record<string, unknown>)[KEY[t]]);

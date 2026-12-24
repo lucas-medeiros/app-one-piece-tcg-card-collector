@@ -4,6 +4,25 @@
 
 - 24/12/2026: na tela Sets, os extra boosters (EB) passaram a aparecer junto dos boosters OP, por data de lançamento.
 
+## Vendas e custo para completar o set (24/12/2026)
+
+**Vendas**
+- **Vender**, na ficha da carta ou do selado: quantidade, preço por cópia, taxas, data e observação. Com vários lotes, você escolhe de qual sai.
+- As cópias saem da coleção, e a venda guarda o lote como estava, com o preço pago.
+- Página **Valor → Vendas**: lucro ou prejuízo já com as taxas, total recebido e filtro por ano. Dá para corrigir ou desfazer uma venda; desfazer devolve as cartas.
+- A aba Valor separa o lucro do que ainda está na coleção do lucro em vendas.
+- Vendas no backup JSON (formato 5) e na sincronização; backups anteriores continuam funcionando.
+
+**Completar o set**
+- Custo do que falta na página de cada set, no básico ou no master, com a lista da mais barata à mais cara ou o contrário.
+- Quanto pesam as 5 mais caras, e quantas ficaram sem preço.
+- Um botão põe tudo o que falta nos desejos, e outro tira o que ele pôs.
+
+**Ficou de fora**
+- Exportar vendas em CSV.
+- Vender cartas diferentes de uma vez, dividindo as taxas.
+- Contar trocas como venda: carta trocada não entra no lucro.
+
 ## Fase 4, parte 4: sincronização entre aparelhos (24/12/2026)
 
 - Opcional, com um repositório privado do próprio usuário no GitHub. Sem servidor e sem custo.

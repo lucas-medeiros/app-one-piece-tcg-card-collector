@@ -1,10 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
+import { summarizeSales } from '../domain/sales';
 import { movers, pastValue, summarize, topHoldings, type Mover, type Point } from '../domain/value';
 import { repo, useApp, useHistoryFile } from '../data/store';
-import { Empty, Segmented } from '../ui/bits';
+import { Arrow, Empty, Segmented } from '../ui/bits';
 import { CardRow } from '../ui/CardRow';
+import { Icon } from '../ui/Icon';
 import { date, plural } from '../ui/labels';
 import { LineChart } from '../ui/LineChart';
 import { useMoney } from '../ui/useMoney';
@@ -13,15 +15,16 @@ const SPANS = [['30', '30 dias'], ['90', '90 dias'], ['365', '1 ano']] as const;
 const PERIODS = [['7', '7 dias'], ['30', '30 dias'], ['90', '90 dias']] as const;
 
 export function ValuePage() {
-  const { items, sealed, pricing, stored, settings } = useApp();
+  const { items, sealed, sales, pricing, stored, settings } = useApp();
   const m = useMoney();
   const history = useHistoryFile();
   const s = useMemo(() => summarize(pricing, items, sealed), [pricing, items, sealed]);
+  const sold = useMemo(() => summarizeSales(sales, pricing), [sales, pricing]);
   const top = useMemo(() => topHoldings(pricing, items, 10), [pricing, items]);
 
   if (!items.length && !sealed.length) return (
     <main className="page"><header className="top"><h1>Valor</h1></header>
-      <Empty title="Nada para somar ainda"><p>Adicione cartas à coleção para ver quanto ela vale e como os preços mudam.</p><div className="actions"><Link className="btn primary" to="/lote">Digitar códigos</Link><Link className="btn" to="/">Escolher um set</Link></div></Empty></main>
+      <Empty title="Nada para somar ainda"><p>Adicione cartas à coleção para ver quanto ela vale e como os preços mudam.</p><div className="actions"><Link className="btn primary" to="/lote">Digitar códigos</Link><Link className="btn" to="/">Escolher um set</Link>{sales.length > 0 && <Link className="btn" to="/vendas">Ver vendas</Link>}</div></Empty></main>
   );
   const partial = s.copiesWithCost < s.copies;
   return (
@@ -31,12 +34,14 @@ export function ValuePage() {
         <p className="worth-total">{m.format(s.value)}</p>
         <dl className="worth-parts">
           <div><dt>Custo</dt><dd>{s.copiesWithCost ? m.format(s.cost) : 'Não informado'}</dd></div>
-          {s.copiesInGain > 0 && <div><dt>{s.gain < 0 ? 'Prejuízo' : 'Lucro'}</dt><dd><Arrow v={s.gain} />{m.signed(s.gain)}{s.gainBase > 0 && ` (${m.pct((s.gain / s.gainBase) * 100)})`}</dd></div>}
+          {s.copiesInGain > 0 && <div><dt>{s.gain < 0 ? 'Prejuízo' : 'Lucro'}{sales.length > 0 && ' na coleção'}</dt><dd><Arrow v={s.gain} />{m.signed(s.gain)}{s.gainBase > 0 && ` (${m.pct((s.gain / s.gainBase) * 100)})`}</dd></div>}
+          {sold.copiesInGain > 0 && <div><dt>{sold.gain < 0 ? 'Prejuízo' : 'Lucro'} em vendas</dt><dd><Arrow v={sold.gain} />{m.signed(sold.gain)}</dd></div>}
         </dl>
         {partial && <p className="hint">{s.copiesWithCost ? `Só ${s.copiesWithCost.toLocaleString('pt-BR')} de ${plural(s.copies, 'item', 'itens')} com preço pago. Os outros ficam fora do custo e do resultado.` : 'Informe o preço pago na ficha da carta para ver lucro ou prejuízo.'}</p>}
         {s.unpriced > 0 && <p className="hint">{plural(s.unpriced, 'item está', 'itens estão')} sem preço e fora do total.</p>}
         {s.gradedAtRaw > 0 && <p className="hint">{plural(s.gradedAtRaw, 'graduada conta', 'graduadas contam')} pelo preço da carta sem graduação. Informe o valor atual no lote para corrigir.</p>}
         <p className="hint">{stored.prices.source}, {date(stored.prices.updatedAt)}. {pricing.currency === 'BRL' ? `Dólar a R$ ${pricing.rate!.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}, ${m.fixedRate ? 'informado por você' : `${m.fx!.source}, ${date(m.fx!.date)}`}.` : settings.currency === 'BRL' && <>Sem câmbio, os valores estão em dólar. <Link to="/ajustes">Informar câmbio</Link></>}</p>
+        <Link className="btn" to="/vendas"><Icon name="tag" />Vendas{sales.length > 0 && ` (${sales.length})`}</Link>
       </section>
       <Evolution />
       {history && <Movers />}
@@ -46,8 +51,6 @@ export function ValuePage() {
     </main>
   );
 }
-
-const Arrow = ({ v }: { v: number }) => (Math.abs(v) < 0.005 ? null : <span className="arrow" data-up={v > 0} aria-hidden="true">{v > 0 ? '▲' : '▼'}</span>);
 
 function Evolution() {
   const { items, sealed, pricing } = useApp();

@@ -48,3 +48,6 @@ export function Toaster() {
   }, [t]);
   return <div ref={ref} popover="manual" className="toast" role="status" aria-live="polite">{t && <span key={t.id}>{t.text}</span>}</div>;
 }
+
+/** Seta de alta ou baixa; nada quando a variação é zero. */
+export const Arrow = ({ v }: { v: number }) => (Math.abs(v) < 0.005 ? null : <span className="arrow" data-up={v > 0} aria-hidden="true">{v > 0 ? '▲' : '▼'}</span>);

@@ -11,6 +11,7 @@ import { Segmented, toast } from './bits';
 import { LineChart } from './LineChart';
 import { ManualPrice } from './ManualPrice';
 import { useCardParam } from './useCardParam';
+import { SaleForm } from './SaleForm';
 import { useMoney } from './useMoney';
 import { WishForm } from './WishForm';
 
@@ -129,6 +130,7 @@ function Lots({ entry }: { entry: Entry }) {
   const places = usePlaces();
   const lots = owned.get(entry.printing.id)?.lots ?? [];
   const [editing, setEditing] = useState<string | null>(null);
+  const [selling, setSelling] = useState(false);
   const finishes = entry.printing.finishes;
   const total = lots.reduce((n, l) => n + l.quantity, 0);
   return (
@@ -146,7 +148,9 @@ function Lots({ entry }: { entry: Entry }) {
         : <div className="actions">
             <button type="button" className="btn primary" onClick={() => void repo.quickAdd(entry)}><Icon name="plus" />Adicionar 1</button>
             <button type="button" className="btn" onClick={() => setEditing('new')}>Adicionar com detalhes</button>
+            {total > 0 && <button type="button" className="btn" onClick={() => setSelling(true)}><Icon name="tag" />Vender</button>}
           </div>}
+      {selling && <SaleForm from={{ kind: 'card', lots }} onClose={() => setSelling(false)} />}
     </section>
   );
 }

@@ -60,6 +60,7 @@ describe('backup JSON', () => {
     binders: [{ ...newBinder('Pasta', 4, NOW, 'b1'), slots: [{ printingId: 'x:101', code: 'OP91-001', name: 'Capitã Fictícia' }, ...Array<null>(11).fill(null)] }],
     decks: [newDeck('Deck fictício', 'extra', { leader: { code: 'OP91-001', name: 'Capitã Fictícia' }, cards: [{ code: 'OP91-002', name: 'Marujo.F.Ictício', quantity: 4 }] }, NOW, 'd1')],
     matches: [{ id: 'm1', deckId: 'd1', deck: { name: 'Deck fictício', leader: { code: 'OP91-001', name: 'Capitã Fictícia' } }, opponent: null, result: 'win', first: true, date: '2099-01-01', note: 'final', createdAt: NOW }],
+    sales: [{ id: 'v1', kind: 'card', lot: { ...items[0]!, quantity: 1 }, price: 20, currency: 'BRL', fees: 2.5, date: '2099-01-02', note: '', usdBrl: 5, createdAt: NOW, updatedAt: NOW }],
     manual: [{ id: 'x:101', brl: 30, updatedAt: NOW }],
     days: [{ date: '2099-02-28', brl: 100, usd: 20, costBrl: 50, costUsd: 10, copies: 3 }],
   };
@@ -71,16 +72,20 @@ describe('backup JSON', () => {
     const old = JSON.stringify({ app: 'conves', format: 1, exportedAt: NOW, settings, items: items.map((i) => ({ ...i, valueBrl: undefined })) });
     expect(parseBackup(old).data).toEqual({ items: items.map((i) => ({ ...i, valueBrl: null })) });
   });
+  it('lê backup do formato 4 sem mexer nas vendas', () => {
+    const { sales: _, ...before } = data;
+    expect(parseBackup(JSON.stringify({ ...createBackup(data, settings, NOW), format: 4, sales: undefined })).data).toEqual(before);
+  });
   it('lê backup da Fase 3 sem mexer nas partidas', () => {
-    const { matches: _, ...before } = data;
-    expect(parseBackup(JSON.stringify({ ...createBackup(data, settings, NOW), format: 3, matches: undefined })).data).toEqual(before);
+    const { matches: _, sales: __, ...before } = data;
+    expect(parseBackup(JSON.stringify({ ...createBackup(data, settings, NOW), format: 3, matches: undefined, sales: undefined })).data).toEqual(before);
   });
   it('lê backup da Fase 2 sem mexer nos decks', () => {
-    const { decks: _, matches: __, ...before } = data;
-    expect(parseBackup(JSON.stringify({ ...createBackup(data, settings, NOW), format: 2, decks: undefined, matches: undefined })).data).toEqual(before);
+    const { decks: _, matches: __, sales: ___, ...before } = data;
+    expect(parseBackup(JSON.stringify({ ...createBackup(data, settings, NOW), format: 2, decks: undefined, matches: undefined, sales: undefined })).data).toEqual(before);
   });
   it.each([
-    ['selados', '"productId":"x:301"', '"productId":""'], ['desejos', '"priority":1', '"priority":9'], ['pastas', '"cols":4', '"cols":5'], ['decks', '"format":"extra"', '"format":"livre"'], ['partidas', '"result":"win"', '"result":"talvez"'],
+    ['selados', '"productId":"x:301"', '"productId":""'], ['desejos', '"priority":1', '"priority":9'], ['pastas', '"cols":4', '"cols":5'], ['decks', '"format":"extra"', '"format":"livre"'], ['partidas', '"result":"win"', '"result":"talvez"'], ['vendas', '"fees":2.5', '"fees":-1'],
     ['preços informados', '"brl":30', '"brl":-30'], ['retratos diários', '"date":"2099-02-28"', '"date":"2099-02-30"'],
   ])('recusa %s corrompidos', (what, from, to) => {
     const bad = json.replace(from, to);
@@ -90,7 +95,7 @@ describe('backup JSON', () => {
   it('recusa arquivos inválidos, de outro app ou de versão futura', () => {
     expect(() => parseBackup('{')).toThrow(/JSON/);
     expect(() => parseBackup('{"app":"outro"}')).toThrow(/não é um backup/);
-    expect(() => parseBackup(json.replace('"format":4', '"format":5'))).toThrow(/mais nova/);
+    expect(() => parseBackup(json.replace('"format":5', '"format":6'))).toThrow(/mais nova/);
   });
   it('recusa o arquivo inteiro quando um item está corrompido ou repetido', () => {
     expect(() => parseBackup(json.replace('"quantity":2', '"quantity":-2'))).toThrow(/Item 1.*quantidade/);

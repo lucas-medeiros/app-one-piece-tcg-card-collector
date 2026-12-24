@@ -98,6 +98,23 @@ describe('dois aparelhos', () => {
     await syncOnce(phone, cloud);
     expect([await total(phone, 'x:101'), await phone.decks()]).toEqual([2, []]);
   });
+  it('venda chega ao outro aparelho, e a nuvem gravada antes de existirem vendas não a apaga', async () => {
+    await phone.quickAdd(entry('x:101'), 3);
+    await syncOnce(phone, cloud);
+    await syncOnce(laptop, cloud);
+    // como deixou a versão anterior: arquivo no formato 4 e estado em comum sem a lista de vendas
+    const old = JSON.parse(cloud.text!);
+    delete old.sales;
+    cloud.text = JSON.stringify({ ...old, format: 4 });
+    const db = (phone as unknown as { db: CollectionDb }).db, base = (await db.cloud.get('base')) as unknown as { data: { sales?: unknown } };
+    delete base.data.sales;
+    await db.cloud.put(base as never);
+    const lot = (await phone.all())[0]!;
+    await phone.sell('card', lot.id, 1, { price: 10, currency: 'BRL', fees: 0, date: '2099-01-02', note: '' }, 5);
+    await syncOnce(phone, cloud);
+    await syncOnce(laptop, cloud);
+    for (const r of [phone, laptop]) expect([await total(r, 'x:101'), (await r.sales()).length]).toEqual([2, 1]);
+  });
   it('mudanças feitas ao mesmo tempo, sem internet, somam', async () => {
     await phone.quickAdd(entry('x:101'));
     await syncOnce(phone, cloud);
@@ -148,7 +165,7 @@ describe('dois aparelhos', () => {
     await syncOnce(phone, cloud);
     expect([await total(phone, 'x:101'), fromCloudFile(cloud.text!).items.length]).toEqual([1, 1]);
   });
-  it.each([['de versão mais nova', '"format": 4', '"format": 99'], ['corrompido', '"quantity":1', '"quantity":-1']])('arquivo %s: nada muda em nenhum lado', async (_, from, to) => {
+  it.each([['de versão mais nova', '"format": 5', '"format": 99'], ['corrompido', '"quantity":1', '"quantity":-1']])('arquivo %s: nada muda em nenhum lado', async (_, from, to) => {
     await phone.quickAdd(entry('x:101'));
     await syncOnce(phone, cloud);
     const broken = cloud.text = cloud.text!.replace(from, to);
