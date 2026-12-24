@@ -6,7 +6,8 @@ import { repo, useApp } from '../data/store';
 import { Count, Ruler, Segmented } from '../ui/bits';
 import { date, plural, SET_KIND } from '../ui/labels';
 
-const ORDER: SetKind[] = ['booster', 'extra', 'premium', 'starter', 'promo'];
+/** OP e EB ficam juntos, por data: separados, os EB só apareciam depois de todos os OP. */
+const GROUPS: SetKind[][] = [['booster', 'extra'], ['premium'], ['starter'], ['promo']];
 
 export function SetsPage() {
   const { index, ownedIds, items, settings } = useApp();
@@ -26,11 +27,11 @@ export function SetsPage() {
         <Segmented label="Modo de progresso" value={mode} options={[['basic', 'Set básico'], ['master', 'Master set']]} onChange={(m) => void repo.saveSettings({ progressMode: m })} />
         <p className="hint">{mode === 'basic' ? 'Uma carta de cada código do set, em qualquer variante.' : 'Todas as impressões do set, com variantes e DON!!.'}</p>
       </header>
-      {ORDER.map((kind) => (
-        <section key={kind} className="set-group">
-          <h2>{SET_KIND[kind]}</h2>
+      {GROUPS.map((kinds) => (
+        <section key={kinds[0]} className="set-group">
+          <h2>{SET_KIND[kinds[0]!]}</h2>
           <ul>
-            {rows.filter((r) => r.set.kind === kind).map(({ set, p }) => (
+            {rows.filter((r) => kinds.includes(r.set.kind)).map(({ set, p }) => (
               <li key={set.id}><Link className="set-row" to={`/sets/${encodeURIComponent(set.id)}`}>
                 <b className="set-code" data-long={set.code.length > 5}>{set.code}</b>
                 <span className="set-name">{set.name}<small>{index.upcoming.has(set.id) ? `Sai em ${date(set.releaseDate)}` : date(set.releaseDate)}</small></span>
@@ -38,7 +39,7 @@ export function SetsPage() {
                 {p.total > 0 && <Ruler {...p} label={`Progresso de ${set.code}`} />}
               </Link></li>
             ))}
-            {kind === 'premium' && <li><Link className="set-row" to="/don">
+            {kinds.includes('premium') && <li><Link className="set-row" to="/don">
               <b className="set-code">DON!!</b><span className="set-name">Todos os DON!!<small>De todos os sets, no modo master</small></span><Count p={don} /><Ruler {...don} label="Progresso dos DON!!" />
             </Link></li>}
           </ul>

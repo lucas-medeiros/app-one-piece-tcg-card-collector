@@ -1,5 +1,9 @@
 # Entregas por fase
 
+## Ajustes
+
+- 24/12/2026: na tela Sets, os extra boosters (EB) passaram a aparecer junto dos boosters OP, por data de lançamento.
+
 ## Fase 3: decks (24/12/2026)
 
 **Montagem**
