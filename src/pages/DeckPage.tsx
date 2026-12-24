@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { snapshotOf } from '../domain/collection';
 import { cardOf, deckCoverage, deckLines, deckStats, deckText, deckTotal, DECK_SIZE, leaderRules, newDeck, validateDeck, type Coverage, type DeckLine, type Issue } from '../domain/deck';
 import { REGULATION } from '../domain/regulation';
@@ -11,6 +11,7 @@ import { CardRow } from '../ui/CardRow';
 import { DeckNumbers } from '../ui/DeckCharts';
 import { CopiesStepper, DeckPicker, LeaderPicker, useArt } from '../ui/DeckPicker';
 import { Icon } from '../ui/Icon';
+import { DeckMatches } from '../ui/Matches';
 import { COLOR, date, plural } from '../ui/labels';
 import { TextSheet } from '../ui/TextSheet';
 import { useCardParam } from '../ui/useCardParam';
@@ -25,14 +26,15 @@ export function DeckPage() {
   return <DeckView key={d.id} d={d} />;
 }
 
-type Tab = 'cards' | 'numbers' | 'missing';
+type Tab = 'cards' | 'numbers' | 'missing' | 'matches';
 
 function DeckView({ d }: { d: Deck }) {
   const { index, ownedByCode, pricing } = useApp();
   const navigate = useNavigate();
   const { open } = useCardParam();
   const art = useArt();
-  const [tab, setTab] = useState<Tab>('cards');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(params.get('aba') === 'partidas' ? 'matches' : 'cards');
   const [sheet, setSheet] = useState<'edit' | 'leader' | 'cards' | 'text' | null>(null);
   const close = () => setSheet(null);
   const lines = deckLines(d, index), total = deckTotal(d);
@@ -62,7 +64,7 @@ function DeckView({ d }: { d: Deck }) {
       {d.note && <p className="deck-note">{d.note}</p>}
       <div className="actions deck-actions"><button type="button" className="btn primary" onClick={() => setSheet('cards')}><Icon name="plus" />Adicionar cartas</button>
         <button type="button" className="btn" disabled={!total && !d.leader} onClick={() => setSheet('text')}><Icon name="list" />Exportar</button></div>
-      <Segmented label="Ver" value={tab} options={[['cards', 'Cartas'], ['numbers', 'Números'], ['missing', 'O que falta']]} onChange={setTab} />
+      <Segmented label="Ver" value={tab} options={[['cards', 'Cartas'], ['numbers', 'Números'], ['missing', 'O que falta'], ['matches', 'Partidas']]} onChange={setTab} />
 
       {tab === 'cards' && (lines.length ? groups(lines).map(([title, list]) => <section key={title} className="deck-group">
         <h2>{title} <span className="count">{list.reduce((n, l) => n + l.quantity, 0)}</span></h2>
@@ -70,6 +72,7 @@ function DeckView({ d }: { d: Deck }) {
         : <Empty title="Nenhuma carta ainda"><p>{d.leader ? 'Toque em "Adicionar cartas": a busca já mostra só o que este Leader aceita.' : 'Comece pelo Leader: a busca passa a mostrar só o que ele aceita.'}</p></Empty>)}
       {tab === 'numbers' && (total ? <DeckNumbers stats={deckStats(d, index)} /> : <Empty title="Sem cartas para contar" />)}
       {tab === 'missing' && <Missing d={d} c={coverage} />}
+      {tab === 'matches' && <DeckMatches deck={d} />}
 
       {sheet === 'cards' && <DeckPicker deck={d} onClose={close} />}
       {sheet === 'leader' && <LeaderPicker format={d.format} onClose={close} onPick={(c) => { void repo.editDeck(d.id, (x) => ({ ...x, leader: { code: c.code, name: c.name } })); close(); }} />}

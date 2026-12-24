@@ -10,20 +10,23 @@ export async function copyText(text: string) {
 }
 
 /** No celular abre a folha de compartilhamento (dá para salvar em Arquivos); no desktop, baixa. */
-export async function saveFile(name: string, type: string, body: string): Promise<boolean> {
-  const file = new File([body], name, { type });
-  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+export const saveFile = (name: string, type: string, body: string) => saveFiles([new File([body], name, { type })]);
+
+export async function saveFiles(files: File[]): Promise<boolean> {
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files })) {
     try {
-      await navigator.share({ files: [file] });
+      await navigator.share({ files });
       return true;
     } catch (e) {
       if (e instanceof DOMException && e.name === 'AbortError') return false;
     }
   }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+  for (const file of files) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+  }
   return true;
 }

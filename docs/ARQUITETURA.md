@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado na Fase 4, parte 2: trocas (24/12/2026).
+Atualizado na Fase 4, parte 3: troca feita, compartilhamento e partidas (24/12/2026).
 
 ## Visão geral
 
@@ -27,6 +27,8 @@ flowchart LR
     VAL -->|"preços"| DECK
     VAL -->|"preços"| TRADE["domain/trade.ts<br/>(dou x recebo)"] --> UI
     DB2 --> TRADE
+    TRADE -->|"troca feita"| DB2
+    DB2 --> MATCH["domain/matches.ts<br/>(taxa de vitória)"] --> UI
     DB1 --> VAL
     DB2 --> VAL --> UI
     VAL -->|"retrato diário"| DB2
@@ -34,6 +36,8 @@ flowchart LR
     CAM["Câmera ou foto"] --> SCAN["src/scan<br/>acha a linha do código, OCR,<br/>concordância entre quadros"]
     DB1 -->|"códigos que existem"| SCAN -->|"fila para conferir"| UI
     UI <--> FILES["CSV / JSON<br/>lista de deck em texto"]
+    UI --> SHARE["ui/shareImage.ts<br/>(imagem em canvas)"] --> OUT["Compartilhar do celular<br/>ou download"]
+    SW -->|"imagens das cartas"| SHARE
   end
   PAGES --> SW --> UI
   PAGES --> SRC
@@ -86,6 +90,7 @@ Não há servidor, conta nem chave de API.
 - `WishlistItem`: um por impressão, com prioridade e preço-alvo.
 - `Binder`: nome, 3 ou 4 colunas e a sequência de bolsos; não altera a coleção.
 - `Deck`: nome, formato (Standard ou Extra), Leader e `DeckCard` (código, nome e quantidade); não altera a coleção.
+- `Match`: uma partida, com resultado, quem começou, Leader do adversário, data e observação. Guarda nome e Leader do deck, e por isso continua legível se o deck for excluído.
 - `ManualPrice`: preço em reais informado para uma impressão ou selado.
 - `PortfolioDay`: valor e custo do dia, em real e dólar.
 - `Settings`: tema, moeda, câmbio informado, cópias para guardar.
@@ -116,7 +121,10 @@ A fila do scanner, o zoom e a troca em andamento (`Trade`: cartas e dinheiro de 
 - **Só vale código que existe e em que quadros diferentes concordam.** Um quadro pode trocar 8 por 6 e cair em outra carta real. Dois quadros iguais bastam; promos, com menos caracteres, pedem três.
 - **Variante sem escolha não é salva.** Fica na fila, que sobrevive ao fechamento do app.
 - **Leitor fora da instalação inicial.** São cerca de 7 MB em disco. Só quem abre o scanner baixa, e daí em diante ele funciona offline.
-- **Comparar troca não mexe na coleção.** Quem tem vários lotes da mesma carta precisa dizer qual saiu, e isso é decisão da pessoa.
+- **Comparar troca não mexe na coleção; "Troca feita" mexe.** Com lotes diferentes da mesma carta, o app sugere de qual tirar, e a pessoa confirma. Os dois lados são gravados em uma transação só.
+- **Desfazer confere antes.** Só devolve as cartas se elas ainda estiverem como a troca deixou, para não apagar uma mudança mais nova.
+- **Imagem desenhada no aparelho.** Usa as miniaturas já em cache e não envia nada a servidor. Fica pronta antes do toque, porque o navegador só abre o compartilhamento logo depois dele.
+- **Empate conta como partida jogada.** Taxa de vitória é vitórias sobre o total.
 - **Carta sem preço não vira zero em silêncio.** A comparação avisa que está incompleta e não mostra percentual até haver um valor combinado.
 - **Backup é tudo ou nada; CSV aproveita as linhas boas** e lista as ruins.
 - **Correções manuais.** `scripts/catalog/corrections.json` conserta erros da fonte em atributos que afetam filtros e decks.
@@ -132,7 +140,8 @@ A fila do scanner, o zoom e a troca em andamento (`Trade`: cartas e dinheiro de 
 - 27 promos e os sets ainda não lançados estão sem bloco confirmado.
 - "O que falta" olha um deck por vez: a mesma cópia conta em todos os decks que a usam.
 - O scanner foi medido com imagens reais degradadas por programa, não com um celular. Cópias da mesma carta trocadas dentro da moldura contam como uma; use o botão +.
-- Só há uma troca em andamento por vez, sem histórico.
+- Só há uma troca em andamento por vez, sem histórico, e o desfazer some ao sair da tela.
+- O total da imagem compartilhada usa o preço de mercado da carta comum, e pode diferir da aba Valor, que considera graduação e valor por lote.
 - O scanner não lê DON!!, que não tem código, nem distingue variantes.
 - Algumas cartas não têm imagem na fonte, e outras trazem a marca "SAMPLE".
 - A fonte tem erros pontuais de digitação. Para corrigir um, edite `corrections.json`.

@@ -184,11 +184,28 @@ export interface Deck {
   updatedAt: string;
 }
 
+export const RESULTS = ['win', 'loss', 'draw'] as const;
+export type MatchResult = (typeof RESULTS)[number];
+/** Uma partida jogada. Guarda nome e Leader do deck naquele dia, para o registro sobreviver à exclusão dele. */
+export interface Match {
+  id: string;
+  deckId: string;
+  deck: { name: string; leader: Deck['leader'] };
+  /** Leader do adversário. */
+  opponent: { code: string; name: string } | null;
+  result: MatchResult;
+  /** Se o usuário começou jogando; null quando não anotou. */
+  first: boolean | null;
+  date: string; // AAAA-MM-DD
+  note: string;
+  createdAt: string;
+}
+
 /** Retrato do dia. Guarda as duas moedas com o câmbio daquele dia. */
 export interface PortfolioDay { date: string; brl: number | null; usd: number | null; costBrl: number | null; costUsd: number | null; copies: number }
 
 /** Tudo o que é do usuário e entra no backup. */
-export interface UserData { items: CollectionItem[]; sealed: SealedItem[]; wishlist: WishlistItem[]; binders: Binder[]; decks: Deck[]; manual: ManualPrice[]; days: PortfolioDay[] }
+export interface UserData { items: CollectionItem[]; sealed: SealedItem[]; wishlist: WishlistItem[]; binders: Binder[]; decks: Deck[]; matches: Match[]; manual: ManualPrice[]; days: PortfolioDay[] }
 
 export interface Settings {
   theme: 'auto' | 'light' | 'dark';

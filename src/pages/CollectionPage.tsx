@@ -1,17 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import type { Entry } from '../domain/catalogIndex';
-import { spareCopies, tradeText } from '../domain/collection';
-import { cardLine } from '../domain/progress';
+import { imageUrl, type Entry } from '../domain/catalogIndex';
+import { snapshotOf, spareCopies } from '../domain/collection';
 import { applyFilters, NO_FILTERS } from '../domain/filters';
 import { useApp } from '../data/store';
 import { Empty, Segmented } from '../ui/bits';
 import { CardGrid } from '../ui/CardGrid';
 import { Icon } from '../ui/Icon';
 import { plural } from '../ui/labels';
-import { TextSheet } from '../ui/TextSheet';
+import { ShareSheet } from '../ui/ShareSheet';
 import { CollectionNav } from '../ui/Subnav';
 import { useCardParam } from '../ui/useCardParam';
+import { useMoney } from '../ui/useMoney';
 
 type View = 'all' | 'repeated' | 'trade';
 
@@ -20,7 +20,8 @@ export function CollectionPage() {
   const { open } = useCardParam();
   const [view, setView] = useState<View>('all');
   const [query, setQuery] = useState('');
-  const [listing, setListing] = useState(false);
+  const m = useMoney();
+  const [sharing, setSharing] = useState(false);
 
   const mine = useMemo(() => index.entries.filter((e) => ownedIds.has(e.printing.id)), [index, ownedIds]);
   const spare = (e: Entry) => spareCopies(owned.get(e.printing.id), settings.keepCopies);
@@ -41,17 +42,19 @@ export function CollectionPage() {
       <header className="top">
         <h1>Coleção</h1>
         <CollectionNav />
-        <p className="tally"><b>{plural(copies, 'carta', 'cartas')}</b>, {plural(ownedIds.size, 'impressão diferente', 'impressões diferentes')}</p>
+        <div className="toolbar"><p className="tally"><b>{plural(copies, 'carta', 'cartas')}</b>, {plural(ownedIds.size, 'impressão diferente', 'impressões diferentes')}</p>
+          <button type="button" className="btn" disabled={!shown.length} onClick={() => setSharing(true)}><Icon name="share" />Compartilhar</button></div>
         <Segmented label="Mostrar" value={view} options={[['all', 'Todas'], ['repeated', `Repetidas (${lists.repeated.length})`], ['trade', `Troca (${lists.trade.length})`]]} onChange={setView} />
         <div className="search"><label><Icon name="search" /><input type="search" placeholder="Buscar na coleção" aria-label="Buscar na coleção" value={query} onChange={(e) => setQuery(e.target.value)} /></label></div>
         <div className="actions"><Link className="btn primary" to="/scanner"><Icon name="scan" />Scanner</Link><Link className="btn" to="/lote"><Icon name="plus" />Em lote</Link></div>
-        {view === 'trade' && <div className="toolbar"><p className="hint">{plural(spares, 'cópia sobrando', 'cópias sobrando')}, guardando {settings.keepCopies} de cada. <Link to="/ajustes">Mudar</Link></p>
-          <button type="button" className="btn" disabled={!spares} onClick={() => setListing(true)}><Icon name="swap" />Lista de troca</button></div>}
+        {view === 'trade' && <p className="hint">{plural(spares, 'cópia sobrando', 'cópias sobrando')}, guardando {settings.keepCopies} de cada. <Link to="/ajustes">Mudar</Link></p>}
       </header>
       {orphans.length > 0 && view === 'all' && <section className="notice"><p>{plural(orphans.length, 'lote está', 'lotes estão')} fora do catálogo atual, mas continuam guardados:</p>
         {orphans.map((o) => <button key={o.id} type="button" className="link" onClick={() => open(o.printingId)}>{o.quantity}x {o.snapshot.code} {o.snapshot.name}</button>)}</section>}
       {shown.length ? <CardGrid entries={shown} /> : <Empty title={query ? 'Nada encontrado na coleção' : view === 'trade' ? 'Nenhuma cópia sobrando para troca' : 'Nenhuma carta repetida'} />}
-      {listing && <TextSheet title="Lista de troca" fileName="troca.txt" text={tradeText(lists.trade.map((e) => ({ line: cardLine(e), spare: spare(e) })))} onClose={() => setListing(false)} />}
+      {sharing && <ShareSheet title={{ all: 'Minha coleção', repeated: 'Minhas repetidas', trade: 'Disponíveis para troca' }[view]} fileName={{ all: 'colecao', repeated: 'repetidas', trade: 'para-troca' }[view]} onClose={() => setSharing(false)}
+        cards={shown.map((e) => ({ id: e.printing.id, snapshot: snapshotOf(e), quantity: view === 'trade' ? spare(e) : owned.get(e.printing.id)!.total, price: m.priceOf(e.printing.id)?.value ?? null, src: imageUrl(index.catalog, e.printing, 'medium') }))
+          .sort((a, b) => (b.price ?? 0) - (a.price ?? 0))} />}
     </main>
   );
 }

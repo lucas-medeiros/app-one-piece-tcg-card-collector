@@ -4,6 +4,32 @@
 
 - 24/12/2026: na tela Sets, os extra boosters (EB) passaram a aparecer junto dos boosters OP, por data de lançamento.
 
+## Fase 4, parte 3: troca feita, compartilhamento e partidas (24/12/2026)
+
+**Troca feita**
+- Tira da coleção o que você deu e inclui o que recebeu, tudo ou nada.
+- Com lotes diferentes da mesma carta, sugere de qual tirar e deixa você mudar. Graduadas só entram na sugestão por último.
+- Opções: guardar o valor da troca como preço pago e tirar dos desejos o que chegou.
+- Desfazer, enquanto a tela estiver aberta e essas cartas não tiverem mudado de novo.
+
+**Compartilhar**
+- Coleção, repetidas, lista de troca e desejos, como imagem ou texto, com ou sem preços.
+- Imagens criadas no aparelho, 30 cartas em cada, até 10 por vez.
+
+**Partidas**
+- Registro por deck: resultado, quem começou, Leader do adversário, data e observação.
+- Taxa de vitória por deck, por Leader enfrentado e começando ou não.
+- Resumo de todos os decks. As partidas de um deck excluído continuam no registro.
+- Partidas no backup JSON (formato 4); backups anteriores continuam funcionando.
+
+**Ficou de fora**
+- Histórico de trocas feitas.
+- Registro do dinheiro da troca.
+- Rodadas e placar de melhor de três: cada registro é uma partida.
+
+**Restante da Fase 4**
+- Sincronização entre aparelhos, opcional, a depender da escolha do serviço.
+
 ## Fase 4, parte 2: comparador de trocas (24/12/2026)
 
 - Dois lados, "você dá" e "você recebe", com total, diferença e percentual.
@@ -13,7 +39,7 @@
 - Resumo em texto para enviar. O rascunho continua no aparelho se o app fechar.
 
 **Ficou de fora**
-- Aplicar a troca na coleção e guardar histórico de trocas.
+- Aplicar a troca na coleção (entregue na parte 3) e guardar histórico de trocas.
 
 ## Fase 4, parte 1: scanner (24/12/2026)
 

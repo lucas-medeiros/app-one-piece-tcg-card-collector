@@ -1,6 +1,6 @@
 import {
-  CONDITIONS, CURRENCIES, DEFAULT_SETTINGS, GRADERS, LANGUAGES,
-  type Binder, type Catalog, type CollectionItem, type Deck, type FxRate, type ManualPrice, type Manifest, type PortfolioDay, type PriceFile, type PriceHistory, type SealedItem, type Settings, type WishlistItem,
+  CONDITIONS, CURRENCIES, DEFAULT_SETTINGS, GRADERS, LANGUAGES, RESULTS,
+  type Binder, type Catalog, type CollectionItem, type Deck, type FxRate, type ManualPrice, type Manifest, type Match, type PortfolioDay, type PriceFile, type PriceHistory, type SealedItem, type Settings, type WishlistItem,
 } from './types';
 
 type Obj = Record<string, unknown>;
@@ -102,6 +102,15 @@ export function parseDeckRecord(v: unknown): Deck | string {
     id: str(v.id), name: str(v.name), format: v.format, leader: isObj(v.leader) ? { code: str(v.leader.code), name: str(v.leader.name) } : null,
     cards: [...cards.values()], note: str(v.note), createdAt: str(v.createdAt) || now, updatedAt: str(v.updatedAt) || now,
   };
+}
+
+export function parseMatch(v: unknown): Match | string {
+  if (!isObj(v) || !str(v.id) || !str(v.deckId) || !isObj(v.deck) || !str(v.deck.name)) return 'sem identificador ou deck';
+  if (!oneOf(RESULTS, v.result)) return 'resultado inválido';
+  if (v.first !== null && typeof v.first !== 'boolean') return 'ordem de início inválida';
+  if (!isIsoDate(str(v.date))) return 'data inválida';
+  const leader = (x: unknown) => (isObj(x) && str(x.code) ? { code: str(x.code), name: str(x.name) } : null);
+  return { id: str(v.id), deckId: str(v.deckId), deck: { name: str(v.deck.name), leader: leader(v.deck.leader) }, opponent: leader(v.opponent), result: v.result, first: v.first, date: str(v.date), note: str(v.note), createdAt: str(v.createdAt) || new Date().toISOString() };
 }
 
 export function parseManual(v: unknown): ManualPrice | string {

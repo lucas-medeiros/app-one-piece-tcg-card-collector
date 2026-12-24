@@ -11,7 +11,7 @@ import { Sheet } from '../ui/Sheet';
 type Pending = { kind: 'csv'; result: CsvImport } | ({ kind: 'json' } & ParsedBackup);
 
 export function SettingsPage() {
-  const { settings, stored, items, sealed, wishlist, binders, index, sync } = useApp();
+  const { settings, stored, items, sealed, wishlist, binders, decks, matches, index, sync } = useApp();
   const [rate, setRate] = useState(settings.usdBrl ? String(settings.usdBrl).replace('.', ',') : '');
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +21,7 @@ export function SettingsPage() {
 
   const stamp = new Date().toISOString().slice(0, 10);
   const { manifest } = stored;
-  const hasData = [items, sealed, wishlist, binders].some((l) => l.length > 0);
+  const hasData = [items, sealed, wishlist, binders, decks, matches].some((l) => l.length > 0);
   const badRate = rate.trim() !== '' && !parseDecimal(rate);
 
   const exportJson = async () => {
@@ -53,7 +53,7 @@ export function SettingsPage() {
           <button type="button" className="btn" onClick={() => file.current?.click()}>Importar arquivo</button>
           <input ref={file} hidden type="file" accept=".csv,.json,text/csv,application/json" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void read(f); }} />
         </div>
-        <p className="hint">O backup leva tudo: cartas, selados, desejos, pastas, decks, preços informados e registro diário. O CSV leva só as cartas.</p>
+        <p className="hint">O backup leva tudo: cartas, selados, desejos, pastas, decks, partidas, preços informados e registro diário. O CSV leva só as cartas.</p>
         {error && <p className="error" role="alert">{error}</p>}
       </section>
 
@@ -88,7 +88,7 @@ function ImportSheet({ pending, onClose }: { pending: Pending; onClose: () => vo
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const data = pending.kind === 'json' ? pending.data : { items: pending.result.items };
   const { items } = data;
-  const extras = pending.kind === 'json' ? [[pending.data.sealed, 'selado', 'selados'], [pending.data.wishlist, 'desejo', 'desejos'], [pending.data.binders, 'pasta', 'pastas'], [pending.data.decks, 'deck', 'decks']] as const : [];
+  const extras = pending.kind === 'json' ? [[pending.data.sealed, 'selado', 'selados'], [pending.data.wishlist, 'desejo', 'desejos'], [pending.data.binders, 'pasta', 'pastas'], [pending.data.decks, 'deck', 'decks'], [pending.data.matches, 'partida', 'partidas']] as const : [];
   const listed = extras.flatMap(([l, one, many]) => (l?.length ? [plural(l.length, one, many)] : []));
   const empty = !items.length && !listed.length;
   const known = new Set(current.map((i) => i.id));
@@ -105,11 +105,12 @@ function ImportSheet({ pending, onClose }: { pending: Pending; onClose: () => vo
       <button type="button" className={`btn ${mode === 'replace' ? 'danger' : 'primary'}`} disabled={empty} onClick={() => void apply()}>{mode === 'replace' ? 'Substituir minha coleção' : 'Importar'}</button>
       <button type="button" className="btn" onClick={onClose}>Cancelar</button></>}>
       <p>{plural(copies, 'carta', 'cartas')} em {plural(items.length, 'lote', 'lotes')}{pending.kind === 'json' && pending.exportedAt && `, de um backup de ${dateTime(pending.exportedAt)}`}.{listed.length > 0 && ` Também: ${listed.join(', ')}.`}</p>
-      {pending.kind === 'json' && !pending.data.sealed && <p className="hint">Este backup é da primeira versão do app: só mexe nas cartas. Selados, desejos, pastas e decks ficam como estão.</p>}
-      {pending.kind === 'json' && pending.data.sealed && !pending.data.decks && <p className="hint">Este backup é de antes dos decks. Os decks que você tem ficam como estão.</p>}
+      {pending.kind === 'json' && !pending.data.sealed && <p className="hint">Este backup é da primeira versão do app: só mexe nas cartas. Selados, desejos, pastas, decks e partidas ficam como estão.</p>}
+      {pending.kind === 'json' && pending.data.sealed && !pending.data.decks && <p className="hint">Este backup é de antes dos decks. Os decks e as partidas que você tem ficam como estão.</p>}
+      {pending.kind === 'json' && pending.data.decks && !pending.data.matches && <p className="hint">Este backup é de antes do registro de partidas. As que você tem ficam como estão.</p>}
       {current.length > 0 && <>
         <Segmented label="Como importar" value={mode} options={[['merge', 'Juntar'], ['replace', 'Substituir tudo']]} onChange={setMode} />
-        <p className="hint">{mode === 'merge' ? `${plural(items.length - updates, 'lote novo', 'lotes novos')} e ${plural(updates, 'já existente, que será atualizado', 'já existentes, que serão atualizados')}. O resto da coleção fica como está.` : `Sua coleção atual, com ${plural(current.length, 'lote', 'lotes')}, será apagada e trocada pelo arquivo.${pending.kind === 'json' && pending.data.sealed ? ` Selados, desejos, pastas${pending.data.decks ? ', decks' : ''} e registro diário também.` : ''}`}</p>
+        <p className="hint">{mode === 'merge' ? `${plural(items.length - updates, 'lote novo', 'lotes novos')} e ${plural(updates, 'já existente, que será atualizado', 'já existentes, que serão atualizados')}. O resto da coleção fica como está.` : `Sua coleção atual, com ${plural(current.length, 'lote', 'lotes')}, será apagada e trocada pelo arquivo.${pending.kind === 'json' && pending.data.sealed ? ` Selados, desejos, pastas${pending.data.decks ? ', decks' : ''}${pending.data.matches ? ', partidas' : ''} e registro diário também.` : ''}`}</p>
       </>}
       {pending.kind === 'csv' && pending.result.errors.length > 0 && <div className="notice"><p className="error">{plural(pending.result.errors.length, 'linha não pode', 'linhas não podem')} ser importadas:</p><ul>{pending.result.errors.slice(0, 50).map((e) => <li key={e.line}>Linha {e.line}: {e.reason}</li>)}</ul></div>}
       {pending.kind === 'csv' && pending.result.guessed.length > 0 && <div className="notice"><p>{plural(pending.result.guessed.length, 'linha não diz', 'linhas não dizem')} a variante. {pending.result.guessed.length === 1 ? 'Ela entra' : 'Elas entram'} como versão comum: {pending.result.guessed.slice(0, 20).map((g) => g.code).join(', ')}{pending.result.guessed.length > 20 && '…'}</p></div>}

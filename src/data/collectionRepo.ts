@@ -1,9 +1,13 @@
 import type { Table } from 'dexie';
 import type { CollectionDb } from './db';
-import { DEFAULT_SETTINGS, type Binder, type Deck, type PortfolioDay, type SealedItem, type Settings, type UserData, type WishlistItem } from '../domain/types';
+import { DEFAULT_SETTINGS, type Binder, type CollectionItem, type Deck, type Match, type PortfolioDay, type SealedItem, type Settings, type UserData, type WishlistItem } from '../domain/types';
 import type { Entry } from '../domain/catalogIndex';
 import { isPlain, newItem, type ItemDetails } from '../domain/collection';
 import { parseSettings } from '../domain/validate';
+
+export interface TradeChange { take: { lotId: string; quantity: number }[]; add: { entry: Entry; details: Partial<ItemDetails> }[]; unwish: string[] }
+/** Estado das cartas envolvidas antes e depois da troca. Só vale para desfazer enquanto nada mais mexeu nelas. */
+export interface TradeUndo { ids: string[]; before: CollectionItem[]; after: CollectionItem[]; wishes: WishlistItem[] }
 
 export class CollectionRepo {
   constructor(private db: CollectionDb) {}
@@ -41,6 +45,36 @@ export class CollectionRepo {
       }
     });
 
+  private lotsOf = async (ids: string[]) => (await this.db.items.where('printingId').anyOf(ids).toArray()).sort((a, b) => a.id.localeCompare(b.id));
+
+  /** Tira o que foi dado e inclui o que foi recebido, tudo ou nada. */
+  applyTrade = ({ take, add, unwish }: TradeChange): Promise<TradeUndo> =>
+    this.db.transaction('rw', this.db.items, this.db.wishlist, async () => {
+      const leaving = await this.db.items.bulkGet(take.map((t) => t.lotId));
+      const ids = [...new Set([...leaving.flatMap((i) => (i ? [i.printingId] : [])), ...add.map((a) => a.entry.printing.id)])];
+      const before = await this.lotsOf(ids);
+      const wishes = (await this.db.wishlist.bulkGet(unwish)).filter((w) => w !== undefined);
+      for (const [n, t] of take.entries()) {
+        const lot = leaving[n];
+        if (!lot || lot.quantity < t.quantity) throw new Error('A coleção mudou enquanto a troca era conferida.');
+        if (lot.quantity === t.quantity) await this.db.items.delete(lot.id);
+        else await this.db.items.update(lot.id, { quantity: lot.quantity - t.quantity, updatedAt: new Date().toISOString() });
+      }
+      for (const a of add) await this.addMany([{ entry: a.entry, quantity: a.details.quantity ?? 1 }], a.details);
+      await this.db.wishlist.bulkDelete(unwish);
+      return { ids, before, after: await this.lotsOf(ids), wishes };
+    });
+
+  /** false se as cartas da troca já mudaram de novo: desfazer apagaria essa mudança. */
+  undoTrade = (u: TradeUndo) =>
+    this.db.transaction('rw', this.db.items, this.db.wishlist, async () => {
+      if (JSON.stringify(await this.lotsOf(u.ids)) !== JSON.stringify(u.after)) return false;
+      await this.db.items.where('printingId').anyOf(u.ids).delete();
+      await this.db.items.bulkAdd(u.before);
+      await this.db.wishlist.bulkPut(u.wishes);
+      return true;
+    });
+
   sealed = () => this.db.sealed.toArray();
   saveSealed = (i: SealedItem) => this.db.sealed.put({ ...i, updatedAt: new Date().toISOString() });
   removeSealed = (id: string) => this.db.sealed.delete(id);
@@ -66,7 +100,12 @@ export class CollectionRepo {
       const d = await this.db.decks.get(id);
       if (d) await this.saveDeck(change(d));
     });
+  /** As partidas do deck continuam no registro. */
   removeDeck = (id: string) => this.db.decks.delete(id);
+
+  matches = () => this.db.matches.toArray();
+  saveMatch = (m: Match) => this.db.matches.put(m);
+  removeMatch = (id: string) => this.db.matches.delete(id);
 
   manual = () => this.db.manual.toArray();
   /** null volta ao preço de mercado. */
@@ -78,14 +117,14 @@ export class CollectionRepo {
   saveDay = (d: PortfolioDay) => this.db.days.put(d);
 
   exportAll = async (): Promise<UserData> => {
-    const [items, sealed, wishlist, binders, decks, manual, days] = await Promise.all([this.all(), this.sealed(), this.wishlist(), this.binders(), this.decks(), this.manual(), this.days()]);
-    return { items, sealed, wishlist, binders, decks, manual, days };
+    const [items, sealed, wishlist, binders, decks, matches, manual, days] = await Promise.all([this.all(), this.sealed(), this.wishlist(), this.binders(), this.decks(), this.matches(), this.manual(), this.days()]);
+    return { items, sealed, wishlist, binders, decks, matches, manual, days };
   };
 
   /** merge: atualiza registros de mesmo id e acrescenta os novos. replace: troca as listas que vieram. O que não veio fica como está. Tudo ou nada. */
   importData = (data: Partial<UserData>, mode: 'merge' | 'replace') => {
-    const { items, sealed, wishlist, binders, decks, manual, days } = this.db;
-    return this.db.transaction('rw', [items, sealed, wishlist, binders, decks, manual, days], async () => {
+    const { items, sealed, wishlist, binders, decks, matches, manual, days } = this.db;
+    return this.db.transaction('rw', [items, sealed, wishlist, binders, decks, matches, manual, days], async () => {
       const put = async <T>(table: Table<T, string>, rows: T[] | undefined) => {
         if (!rows) return;
         if (mode === 'replace') await table.clear();
@@ -96,6 +135,7 @@ export class CollectionRepo {
       await put(wishlist, data.wishlist);
       await put(binders, data.binders);
       await put(decks, data.decks);
+      await put(matches, data.matches);
       await put(manual, data.manual);
       await put(days, data.days);
     });

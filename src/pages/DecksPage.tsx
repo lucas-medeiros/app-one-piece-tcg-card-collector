@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { cardOf, deckCoverage, deckTotal, DECK_SIZE, newDeck, parseDeck, validateDeck } from '../domain/deck';
+import { rateText, scoreOf } from '../domain/matches';
 import type { Format } from '../domain/regulation';
 import type { Deck } from '../domain/types';
 import { localDate, repo, useApp } from '../data/store';
@@ -15,13 +16,13 @@ import { useMoney } from '../ui/useMoney';
 export const FORMATS = [['standard', 'Standard'], ['extra', 'Extra']] as const;
 
 export function DecksPage() {
-  const { decks } = useApp();
+  const { decks, matches } = useApp();
   const navigate = useNavigate();
   const [sheet, setSheet] = useState<'new' | 'import' | null>(null);
   const create = async (d: Deck) => { await repo.saveDeck(d); void navigate(`/decks/${d.id}`); };
   return (
     <main className="page narrow">
-      <header className="top"><h1>Decks</h1>{decks.length > 0 && <div className="actions"><button type="button" className="btn primary" onClick={() => setSheet('new')}><Icon name="plus" />Novo deck</button><button type="button" className="btn" onClick={() => setSheet('import')}>Importar lista</button></div>}</header>
+      <header className="top"><div className="toolbar"><h1>Decks</h1>{matches.length > 0 && <Link className="btn" to="/partidas"><Icon name="trophy" />Partidas</Link>}</div>{decks.length > 0 && <div className="actions"><button type="button" className="btn primary" onClick={() => setSheet('new')}><Icon name="plus" />Novo deck</button><button type="button" className="btn" onClick={() => setSheet('import')}>Importar lista</button></div>}</header>
       {decks.length ? <ul>{decks.toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt)).map((d) => <li key={d.id}><DeckRow deck={d} /></li>)}</ul>
         : <Empty title="Nenhum deck ainda"><p>Monte com as cartas do catálogo ou cole uma lista do OPTCGSim. O app confere as regras e mostra o que falta comprar.</p>
           <div className="actions"><button type="button" className="btn primary" onClick={() => setSheet('new')}>Criar deck</button><button type="button" className="btn" onClick={() => setSheet('import')}>Importar lista</button></div></Empty>}
@@ -32,7 +33,8 @@ export function DecksPage() {
 }
 
 function DeckRow({ deck: d }: { deck: Deck }) {
-  const { index, ownedByCode, pricing } = useApp();
+  const { index, ownedByCode, pricing, matches } = useApp();
+  const score = scoreOf(matches.filter((x) => x.deckId === d.id));
   const m = useMoney();
   const art = useArt();
   const leader = d.leader && cardOf(index, d.leader.code);
@@ -42,7 +44,7 @@ function DeckRow({ deck: d }: { deck: Deck }) {
     <Link to={`/decks/${d.id}`} className="row">
       <span className="row-art">{d.leader && <CardImage src={art(d.leader.code).src} name="" code="" />}</span>
       <span className="row-text"><b>{d.name}</b><small>{[d.leader?.name ?? 'Sem Leader', leader?.colors.map((x) => COLOR[x]).join('/'), d.format === 'standard' ? 'Standard' : 'Extra'].filter(Boolean).join(' · ')}</small>
-        <small>{total < DECK_SIZE ? `${total} de ${DECK_SIZE} cartas` : errors ? <span className="error">{plural(errors, 'problema', 'problemas')}</span> : 'Dentro das regras'}</small></span>
+        <small>{total < DECK_SIZE ? `${total} de ${DECK_SIZE} cartas` : errors ? <span className="error">{plural(errors, 'problema', 'problemas')}</span> : 'Dentro das regras'}{score.total > 0 && ` · ${rateText(score)} de vitórias em ${score.total}`}</small></span>
       {c.need > 0 && <span className="row-value"><b>{c.have}/{c.need}</b><small>{c.missing.length ? c.unpriced === c.need - c.have ? 'sem preço' : `faltam ${m.format(c.cost)}` : 'tenho tudo'}</small></span>}
     </Link>
   );
@@ -63,7 +65,7 @@ export function DeckForm({ deck, onSave, onClose, onDelete }: { deck?: Deck; onS
         <p className="hint">{format === 'standard' ? 'Standard: só os blocos mais recentes. É o formato dos torneios oficiais principais.' : 'Extra: cartas de todos os blocos. As banidas continuam de fora.'}</p>
         <div className="actions"><button type="submit" className="btn primary">{deck ? 'Salvar' : 'Criar deck'}</button><button type="button" className="btn" onClick={onClose}>Cancelar</button>
           {onDelete && <button type="button" className="btn danger" onClick={() => (confirming ? onDelete() : setConfirming(true))}>{confirming ? 'Confirmar exclusão' : 'Excluir deck'}</button>}</div>
-        {confirming && <p className="hint">Só a lista do deck some. As cartas continuam na coleção.</p>}
+        {confirming && <p className="hint">Só a lista do deck some. As cartas continuam na coleção, e as partidas, no registro.</p>}
       </form>
     </Sheet>
   );

@@ -1,6 +1,6 @@
 import type { Entry } from './catalogIndex';
-import type { Owned } from './collection';
-import type { Finish, Language } from './types';
+import { isPlain, type Owned } from './collection';
+import type { CollectionItem, Finish, Language } from './types';
 import { convert, quote, type Pricing } from './value';
 
 /** Uma carta na mesa. `agreedBrl` é o valor por cópia combinado só para esta troca. */
@@ -81,6 +81,31 @@ export function balance(p: Pricing, t: Trade): Balance {
   const diff = Math.round((get.value - give.value) * 100) / 100 || 0, partial = [give, get].some((s) => s.unpriced > 0 || s.cashMissing);
   return { give, get, diff, pct: !partial && give.value > 0 && get.value > 0 ? (diff / give.value) * 100 : null, partial };
 }
+
+/** De quais lotes sai cada carta. `choice`: há mais de um jeito, e a pessoa precisa confirmar a sugestão. */
+export interface Outgoing { id: string; need: number; have: number; lots: CollectionItem[]; take: Record<string, number>; choice: boolean }
+
+/**
+ * Sugere os lotes de que sai o que foi dado: primeiro o acabamento e o idioma da troca, depois os sem detalhes, e graduadas só por último.
+ * Se todas as cópias saem, ou só há um lote, não há o que escolher.
+ */
+export function outgoing(side: TradeSide, owned: ReadonlyMap<string, Owned>): Outgoing[] {
+  return [...Map.groupBy(side.lines, (l) => l.id)].map(([id, lines]) => {
+    const o = owned.get(id), lots = o?.lots ?? [], have = o?.total ?? 0, need = lines.reduce((n, l) => n + l.quantity, 0);
+    const take: Record<string, number> = {};
+    for (const l of lines) {
+      const far = (i: CollectionItem) => (i.grading ? 8 : 0) + (i.language === l.language ? 0 : 4) + (i.finish === l.finish ? 0 : 2) + (isPlain(i) ? 0 : 1);
+      let left = l.quantity;
+      for (const i of lots.toSorted((a, b) => far(a) - far(b))) {
+        const n = Math.min(left, i.quantity - (take[i.id] ?? 0));
+        if (n > 0) { take[i.id] = (take[i.id] ?? 0) + n; left -= n; }
+      }
+    }
+    return { id, need, have, lots: lots.toSorted((a, b) => (take[b.id] ?? 0) - (take[a.id] ?? 0)), take, choice: lots.length > 1 && need < have };
+  });
+}
+
+export const taken = (take: Record<string, number>) => Object.values(take).reduce((n, q) => n + q, 0);
 
 /** Resumo para mandar à outra pessoa. */
 export function tradeSummary(p: Pricing, t: Trade, nameOf: (id: string) => string, money: (v: number) => string, footer: string): string {

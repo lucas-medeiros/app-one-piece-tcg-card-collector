@@ -40,7 +40,3 @@ export function spareCopies(o: Owned | undefined, keep: Settings['keepCopies']):
   const graded = o.total - o.ungraded;
   return Math.max(0, o.ungraded - Math.max(0, keep - graded));
 }
-
-export function tradeText(rows: { line: string; spare: number }[]): string {
-  return ['Disponíveis para troca', '', ...rows.map((r) => `${r.spare}x ${r.line}`)].join('\n');
-}

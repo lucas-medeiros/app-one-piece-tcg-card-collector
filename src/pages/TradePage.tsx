@@ -6,14 +6,16 @@ import { parseDecimal } from '../domain/money';
 import { cardLine } from '../domain/progress';
 import { addCopy, balance, copiesOf, editLine, emptyTrade, isEmpty, lineFor, lineValue, MAX_COPIES, parseTrade, takeCopy, tradeSummary, type SideName, type SideTotal, type Trade, type TradeLine, type TradeSide } from '../domain/trade';
 import type { Finish } from '../domain/types';
-import { useApp } from '../data/store';
-import { Empty, Segmented } from '../ui/bits';
+import type { TradeUndo } from '../data/collectionRepo';
+import { repo, useApp } from '../data/store';
+import { Empty, Segmented, toast } from '../ui/bits';
 import { CardImage } from '../ui/CardGrid';
 import { Icon } from '../ui/Icon';
 import { date, plural, VARIANT } from '../ui/labels';
 import { Sheet } from '../ui/Sheet';
 import { CollectionNav } from '../ui/Subnav';
 import { TextSheet } from '../ui/TextSheet';
+import { TradeDone } from '../ui/TradeDone';
 import { useCardParam } from '../ui/useCardParam';
 import { useMoney } from '../ui/useMoney';
 
@@ -30,6 +32,12 @@ export function TradePage() {
   const [picking, setPicking] = useState<SideName | null>(null);
   const [sharing, setSharing] = useState(false);
   const [clearing, setClearing] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const [done, setDone] = useState<{ undo: TradeUndo; trade: Trade } | null>(null);
+  const undo = async () => {
+    if (await repo.undoTrade(done!.undo)) { setTrade(done!.trade); toast('Troca desfeita'); } else toast('Essas cartas mudaram depois da troca. Ajuste na coleção.');
+    setDone(null);
+  };
   const b = balance(pricing, trade), empty = isEmpty(trade);
   const { source, updatedAt } = stored.prices;
   const nameOf = (id: string) => { const e = index.byId.get(id)!; return `${cardLine(e)}, ${e.set.code}`; };
@@ -37,9 +45,10 @@ export function TradePage() {
   return (
     <main className="page narrow">
       <header className="top"><h1>Trocas</h1><CollectionNav /></header>
+      {done && empty && <div className="notice" role="status"><p><b>Troca registrada na coleção.</b></p><button type="button" className="btn" onClick={() => void undo()}>Desfazer</button></div>}
       <section className="trade-result" aria-live="polite">
         <dl><div><dt>Você dá</dt><dd>{m.format(b.give.value)}</dd></div><div><dt>Você recebe</dt><dd>{m.format(b.get.value)}</dd></div></dl>
-        {empty ? <p className="hint">Escolha as cartas dos dois lados para ver quem fica com a diferença. Nada muda na sua coleção.</p>
+        {empty ? <p className="hint">Escolha as cartas dos dois lados para ver quem fica com a diferença. A coleção só muda quando você tocar em "Troca feita".</p>
           : <><p className="trade-verdict" data-side={b.diff > 0 ? 'get' : b.diff < 0 ? 'give' : 'even'}>{b.partial && 'Por enquanto, '}{b.diff === 0 ? (b.partial ? 'valores iguais' : 'Valores iguais') : <><b>{m.format(Math.abs(b.diff))}</b> {b.diff > 0 ? 'a seu favor' : 'a favor da outra pessoa'}</>}</p>
             {b.pct !== null && b.diff !== 0 && <p className="hint">Você recebe {Math.abs(b.pct).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% {b.diff > 0 ? 'a mais' : 'a menos'} do que dá.</p>}
             {b.partial && <p className="error">{missing(b.give, b.get)}</p>}</>}
@@ -47,10 +56,12 @@ export function TradePage() {
       <Side side="give" title="Você dá" state={trade.give} change={change} onPick={() => setPicking('give')} />
       <Side side="get" title="Você recebe" state={trade.get} change={change} onPick={() => setPicking('get')} />
       {!empty && <div className="actions trade-end">
-        <button type="button" className="btn primary" onClick={() => setSharing(true)}><Icon name="list" />Resumo em texto</button>
+        <button type="button" className="btn primary" disabled={!trade.give.lines.length && !trade.get.lines.length} onClick={() => setClosing(true)}><Icon name="swap" />Troca feita</button>
+        <button type="button" className="btn" onClick={() => setSharing(true)}><Icon name="list" />Resumo em texto</button>
         <button type="button" className="btn" onBlur={() => setClearing(false)} onClick={() => { if (clearing) setTrade(emptyTrade()); setClearing(!clearing); }}>{clearing ? 'Confirmar: limpar tudo' : 'Limpar'}</button></div>}
       <p className="fine trade-source">Preços: {source}, {date(updatedAt)}. Não consideram condição nem graduação; para esses casos, combine um valor.</p>
       {picking && <TradePicker side={picking} state={trade[picking]} change={change} onClose={() => setPicking(null)} />}
+      {closing && <TradeDone trade={trade} onClose={() => setClosing(false)} onDone={(u) => { setDone({ undo: u, trade }); setTrade(emptyTrade()); setClosing(false); scrollTo(0, 0); }} />}
       {sharing && <TextSheet title="Resumo da troca" fileName="troca.txt" text={tradeSummary(pricing, trade, nameOf, m.format, `Preços: ${source}, ${date(updatedAt)}`)} onClose={() => setSharing(false)} />}
     </main>
   );

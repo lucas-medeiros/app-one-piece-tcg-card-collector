@@ -1,6 +1,6 @@
 # Convés
 
-App pessoal para controlar uma coleção de One Piece Card Game. Roda no navegador, instala no celular, mostra quanto ela vale, monta e confere decks, lê cartas pela câmera, funciona sem internet e não tem conta nem mensalidade. A coleção fica só no seu aparelho.
+App pessoal para controlar uma coleção de One Piece Card Game. Roda no navegador, instala no celular, mostra quanto ela vale, monta e confere decks, registra partidas, lê cartas pela câmera, funciona sem internet e não tem conta nem mensalidade. A coleção fica só no seu aparelho.
 
 > Projeto não oficial, sem afiliação com Bandai, Shueisha ou Toei Animation. O repositório não contém textos, preços nem imagens de cartas.
 
@@ -21,7 +21,7 @@ Sem internet, `npm run catalog:sample` cria um catálogo pequeno com cartas fict
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | Testes de progresso, filtros, valor, histórico, câmbio, pastas, decks, leitura do scanner, trocas, CSV, backup, sincronização e normalização |
+| `npm test` | Testes de progresso, filtros, valor, histórico, câmbio, pastas, decks, leitura do scanner, trocas, compartilhamento, partidas, CSV, backup, sincronização e normalização |
 | `npm run lint` | Verificação estática |
 | `npm run build` | Checa tipos e gera `dist/` |
 | `npm run preview` | Serve o `dist/`, com o modo offline ativo |
@@ -60,11 +60,16 @@ Em **Coleção → Trocas**, escolha o que você dá e o que recebe, com dinheir
 
 - O preço vem do mercado. Para carta graduada, desgastada ou sem preço, use **Combinar valor**: vale só naquela troca.
 - **Resumo em texto** gera a proposta para mandar à outra pessoa.
-- A comparação não altera a coleção. Troca feita, atualize as cartas à mão.
+- **Troca feita** atualiza a coleção: tira o que você deu e inclui o que recebeu. Se houver lotes diferentes da mesma carta, você confere de qual sai. Antes desse botão, nada muda.
+- **Desfazer** aparece logo depois e vale até você sair da tela de trocas ou mexer nessas cartas.
+
+## Compartilhar
+
+Em **Coleção** e em **Desejos**, o botão **Compartilhar** gera imagem ou texto, com ou sem preços. Na coleção, ele leva a lista que está na tela: todas, repetidas ou para troca. As imagens são criadas no aparelho, com 30 cartas cada e no máximo 10 por vez; o texto leva todas.
 
 ## Backup
 
-Em **Ajustes**, *Fazer backup (JSON)* salva tudo: cartas, selados, desejos, pastas, decks, preços informados e o registro diário de valor. Para restaurar ou levar a outro aparelho, use *Importar arquivo*. O CSV leva só as cartas e serve para editar em planilha: ao reimportar, a coluna `id_lote` atualiza os lotes em vez de duplicar.
+Em **Ajustes**, *Fazer backup (JSON)* salva tudo: cartas, selados, desejos, pastas, decks, partidas, preços informados e o registro diário de valor. Para restaurar ou levar a outro aparelho, use *Importar arquivo*. O CSV leva só as cartas e serve para editar em planilha: ao reimportar, a coluna `id_lote` atualiza os lotes em vez de duplicar.
 
 CSV mínimo:
 
@@ -77,6 +82,10 @@ ST01-012;1
 Outras colunas aceitas: `variante`, `set`, `idioma` (EN, JP), `acabamento` (normal, foil), `condicao` (NM, LP, MP, HP, DMG), `graduadora` (PSA, BGS, CGC), `nota`, `preco_pago`, `moeda` (BRL, USD), `data`, `local`, `observacao`, `valor_atual_brl`.
 
 Backups das fases anteriores continuam valendo.
+
+## Partidas
+
+Abra um deck e vá em **Partidas → Registrar partida**. Só o resultado é obrigatório; quem começou, o Leader do adversário, a data e a observação ajudam a ver onde o deck vai bem ou mal. O resumo de todos os decks fica em **Decks → Partidas**. A taxa de vitória é o número de vitórias sobre todas as partidas, com os empates na conta. Excluir um deck não apaga as partidas dele.
 
 ## Decks: quando sair uma lista de banidas nova
 

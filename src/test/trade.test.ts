@@ -1,8 +1,11 @@
+import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
+import { CollectionDb } from '../data/db';
+import { CollectionRepo } from '../data/collectionRepo';
 import { indexCatalog } from '../domain/catalogIndex';
 import { groupOwned, newItem, type ItemDetails } from '../domain/collection';
 import { formatMoney } from '../domain/money';
-import { addCopy, balance, copiesOf, editLine, emptyTrade, isEmpty, lineFor, lineValue, parseTrade, takeCopy, tradeSummary, type Trade, type TradeLine } from '../domain/trade';
+import { addCopy, balance, copiesOf, editLine, emptyTrade, isEmpty, lineFor, lineValue, outgoing, parseTrade, takeCopy, tradeSummary, type Trade, type TradeLine } from '../domain/trade';
 import { pricingFor } from '../domain/value';
 import { sampleCatalog, samplePrices } from './sample';
 
@@ -89,5 +92,56 @@ describe('resumo e rascunho', () => {
     expect(isEmpty(parseTrade('{quebrado', exists))).toBe(true);
     expect(isEmpty(parseTrade('null', exists))).toBe(true);
     expect(parseTrade('{"give":{"cashBrl":-5,"lines":[{"id":"sumiu","quantity":1},{"id":"x:101","quantity":-1},null,{"id":"x:101","quantity":1,"finish":"?","agreedBrl":"x"}]}}', exists)).toEqual(trade([line('x:101')], []));
+  });
+});
+
+describe('troca feita', () => {
+  const give = (id: string, quantity: number, over: Partial<TradeLine> = {}) => trade([line(id, { quantity, ...over })], []).give;
+  const lots = (...ds: Partial<ItemDetails>[]) => groupOwned(ds.map((d, i) => newItem(entry('x:103'), d, 'T', `l${i}`)));
+  it('não pergunta quando só há um jeito', () => {
+    expect(outgoing(give('x:103', 2), lots({ quantity: 3 }))[0]).toMatchObject({ take: { l0: 2 }, choice: false });
+    expect(outgoing(give('x:103', 3), lots({ quantity: 2 }, { condition: 'LP' }))[0]).toMatchObject({ take: { l0: 2, l1: 1 }, choice: false });
+  });
+  it('sugere o lote sem detalhes e deixa a graduada por último', () => {
+    expect(outgoing(give('x:103', 2), lots({ grading: { company: 'PSA', grade: 10 } }, { condition: 'LP' }, {}))[0]).toMatchObject({ take: { l2: 1, l1: 1 }, choice: true });
+    expect(outgoing(give('x:103', 1), lots({ condition: 'LP' }, {}))[0]!.lots.map((l) => l.id)).toEqual(['l1', 'l0']);
+    expect(outgoing(give('x:103', 1, { finish: 'foil' }), lots({}, { finish: 'foil', note: 'x' }))[0]!.take).toEqual({ l1: 1 });
+  });
+  it('duas linhas da mesma carta não contam a mesma cópia duas vezes', () => {
+    const side = trade([line('x:103', { finish: 'foil' }), line('x:103', { quantity: 2 })], []).give;
+    expect(outgoing(side, lots({ quantity: 3 }))).toMatchObject([{ need: 3, take: { l0: 3 } }]);
+  });
+  it('mostra o que falta', () => expect(outgoing(give('x:103', 5), lots({}))[0]).toMatchObject({ need: 5, have: 1 }));
+
+  const open = async (name: string) => {
+    const db = new CollectionDb(name), repo = new CollectionRepo(db);
+    await db.items.bulkAdd([newItem(entry('x:101'), { quantity: 3 }, 'T', 'a'), newItem(entry('x:102'), { note: 'fica' }, 'T', 'b')]);
+    await repo.saveWish({ printingId: 'x:103', snapshot: { code: 'c', name: 'n', label: '', setCode: 's' }, priority: 1, targetPrice: null, currency: 'BRL', note: '', createdAt: 'T' });
+    return { db, repo };
+  };
+  const change = { take: [{ lotId: 'a', quantity: 2 }], add: [{ entry: entry('x:103'), details: { quantity: 2 } }, { entry: entry('x:102'), details: { quantity: 1, pricePaid: 9 } }], unwish: ['x:103'] };
+  it('grava os dois lados e desfaz por inteiro', async () => {
+    const { db, repo } = await open('troca-1'), before = await repo.exportAll();
+    const undo = await repo.applyTrade(change);
+    const now = groupOwned(await repo.all());
+    expect(['x:101', 'x:102', 'x:103'].map((id) => now.get(id)?.total)).toEqual([1, 2, 2]);
+    expect(await repo.wishlist()).toEqual([]);
+    expect(await repo.undoTrade(undo)).toBe(true);
+    expect(await repo.exportAll()).toEqual(before);
+    await db.delete();
+  });
+  it('não desfaz por cima de uma mudança posterior', async () => {
+    const { db, repo } = await open('troca-2');
+    const undo = await repo.applyTrade(change);
+    await repo.quickAdd(entry('x:103'));
+    expect(await repo.undoTrade(undo)).toBe(false);
+    expect(groupOwned(await repo.all()).get('x:103')!.total).toBe(3);
+    await db.delete();
+  });
+  it('se faltar cópia, nada é gravado', async () => {
+    const { db, repo } = await open('troca-3'), before = await repo.exportAll();
+    await expect(repo.applyTrade({ ...change, take: [{ lotId: 'b', quantity: 1 }, { lotId: 'a', quantity: 9 }] })).rejects.toThrow(/mudou/);
+    expect(await repo.exportAll()).toEqual(before);
+    await db.delete();
   });
 });
