@@ -4,6 +4,23 @@
 
 - 24/12/2026: na tela Sets, os extra boosters (EB) passaram a aparecer junto dos boosters OP, por data de lançamento.
 
+## Fase 4, parte 4: sincronização entre aparelhos (24/12/2026)
+
+- Opcional, com um repositório privado do próprio usuário no GitHub. Sem servidor e sem custo.
+- Leva cartas, selados, desejos, pastas, decks, partidas, preços informados e registro diário.
+- Automática ao abrir, ao voltar para o app e depois de cada mudança; funciona offline e sobe depois.
+- Junção item por item, exclusões inclusive. Se dois aparelhos gravam ao mesmo tempo, o segundo junta de novo em vez de sobrescrever.
+- Ao ligar, o app recusa repositório público e pergunta o que fazer se os dois lados tiverem dados.
+- Aviso em Ajustes quando o token vence. Trocar o token não refaz nada.
+- O arquivo é um backup comum: qualquer versão do histórico do GitHub pode ser importada.
+
+**Ficou de fora**
+- Teste com uma conta real do GitHub: os testes usam um GitHub simulado, que segue a documentação da API.
+- Criptografia do arquivo: ele fica legível para quem tem acesso ao repositório.
+- Sincronizar preferências, fila do scanner e troca em andamento.
+
+Com isto, a Fase 4 está completa. O scanner ainda precisa de um teste com celular e cartas de verdade.
+
 ## Fase 4, parte 3: troca feita, compartilhamento e partidas (24/12/2026)
 
 **Troca feita**
@@ -26,9 +43,6 @@
 - Histórico de trocas feitas.
 - Registro do dinheiro da troca.
 - Rodadas e placar de melhor de três: cada registro é uma partida.
-
-**Restante da Fase 4**
-- Sincronização entre aparelhos, opcional, a depender da escolha do serviço.
 
 ## Fase 4, parte 2: comparador de trocas (24/12/2026)
 

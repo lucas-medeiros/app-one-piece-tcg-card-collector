@@ -7,6 +7,7 @@ import { ownedPerCode } from '../domain/deck';
 import { portfolioDay, pricingFor, targetHit, type Pricing } from '../domain/value';
 import { StaticCatalogSource } from './catalogSource';
 import { CollectionRepo } from './collectionRepo';
+import { useCloud, type Cloud } from './useCloud';
 import { catalogDb, collectionDb, type StoredCatalog } from './db';
 import { isStale, syncCatalog, syncHistory } from './sync';
 
@@ -31,6 +32,7 @@ export interface AppState {
   pricing: Pricing;
   settings: Settings;
   sync: { busy: boolean; error: string | null; run: () => Promise<void> };
+  cloud: Cloud;
 }
 
 const Ctx = createContext<AppState | null>(null);
@@ -81,6 +83,8 @@ export function AppProvider({ children, fallback }: { children: ReactNode; fallb
   const matches = useLiveQuery(repo.matches, []);
   const manual = useLiveQuery(repo.manual, []);
 
+  const cloud = useCloud(repo, useMemo(() => [items, sealed, wishlist, binders, decks, matches, manual], [items, sealed, wishlist, binders, decks, matches, manual]));
+
   const catalog = stored?.catalog;
   const index = useMemo(() => (catalog ? indexCatalog(catalog) : null), [catalog]);
   const owned = useMemo(() => groupOwned(items ?? []), [items]);
@@ -93,9 +97,9 @@ export function AppProvider({ children, fallback }: { children: ReactNode; fallb
   const value = useMemo(
     () => (index && stored && items && settings && sealed && wishlist && binders && decks && matches && pricing ? {
       index, stored, items, owned, ownedIds: new Set(owned.keys()), settings, sealed, wishlist, binders, decks, matches, pricing, ownedByCode: ownedPerCode(index, owned),
-      hits: new Set(wishlist.filter((w) => targetHit(pricing, w)).map((w) => w.printingId)), sync: { busy, error, run },
+      hits: new Set(wishlist.filter((w) => targetHit(pricing, w)).map((w) => w.printingId)), sync: { busy, error, run }, cloud,
     } : null),
-    [index, stored, items, owned, settings, sealed, wishlist, binders, decks, matches, pricing, busy, error, run],
+    [index, stored, items, owned, settings, sealed, wishlist, binders, decks, matches, pricing, busy, error, run, cloud],
   );
   useDailySnapshot(pricing, items, sealed);
 

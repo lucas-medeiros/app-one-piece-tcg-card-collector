@@ -40,12 +40,13 @@ function useScrollMemory() {
 function Shell() {
   useScrollMemory();
   const { pathname } = useLocation();
-  const { hits } = useApp();
+  const { hits, cloud } = useApp();
+  const stuck = cloud.needsYou;
   return (
     <>
       <nav className="nav" aria-label="Principal">{NAV.map(([to, text, icon]) => {
         const inside = (to === '/' && /^\/(sets|don)/.test(pathname)) || (to === '/decks' && /^\/(decks\/|partidas)/.test(pathname)) || (to === '/colecao' && /^\/(lote|scanner|pastas|selados|desejos|trocas)/.test(pathname));
-        return <NavLink key={to} to={to} end className={({ isActive }) => (isActive || inside ? 'on' : '')}><span className="nav-icon"><Icon name={icon} />{to === '/colecao' && hits.size > 0 && <i />}</span>{text}{to === '/colecao' && hits.size > 0 && <span className="sr">, desejo no preço-alvo</span>}</NavLink>;
+        return <NavLink key={to} to={to} end className={({ isActive }) => (isActive || inside ? 'on' : '')}><span className="nav-icon"><Icon name={icon} />{to === '/colecao' && hits.size > 0 && <i />}{to === '/ajustes' && stuck && <i />}</span>{text}{to === '/colecao' && hits.size > 0 && <span className="sr">, desejo no preço-alvo</span>}{to === '/ajustes' && stuck && <span className="sr">, sincronização parada</span>}</NavLink>;
       })}</nav>
       <Routes>
         <Route path="/" element={<SetsPage />} />

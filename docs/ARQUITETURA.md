@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado na Fase 4, parte 3: troca feita, compartilhamento e partidas (24/12/2026).
+Atualizado na Fase 4, parte 4: sincronização entre aparelhos (24/12/2026).
 
 ## Visão geral
 
@@ -39,12 +39,15 @@ flowchart LR
     UI --> SHARE["ui/shareImage.ts<br/>(imagem em canvas)"] --> OUT["Compartilhar do celular<br/>ou download"]
     SW -->|"imagens das cartas"| SHARE
   end
+  DB2 <--> CLOUD["data/cloudSync.ts<br/>(junção em domain/merge.ts)"]
+  CLOUD <-->|"opcional, token do usuário<br/>api.github.com"| PRIV[("Repositório privado<br/>do usuário: conves.json")]
+  PRIV <--> OTHER["Outro aparelho"]
   PAGES --> SW --> UI
   PAGES --> SRC
   CDN --> SW
 ```
 
-Não há servidor, conta nem chave de API.
+Não há servidor, conta nem chave de API. A sincronização, opcional, usa um token que o próprio usuário cria e que nunca sai do aparelho dele, a não ser para o GitHub.
 
 ## Stack
 
@@ -55,6 +58,7 @@ Não há servidor, conta nem chave de API.
 | Grade | TanStack Virtual: só as linhas visíveis existem na página |
 | Offline | vite-plugin-pwa (Workbox); até 4.000 imagens em cache |
 | Scanner | `getUserMedia` e Tesseract (tesseract.js, WebAssembly), servidos pelo próprio site e baixados só ao abrir o scanner |
+| Sincronização | API REST do GitHub, chamada direto do navegador, sem biblioteca |
 | Gráficos | SVG e CSS próprios (`LineChart.tsx`, `DeckCharts.tsx`), sem biblioteca |
 | Histórico na geração | 7zip-bin, para abrir os arquivos diários do TCGCSV |
 | Testes e lint | Vitest, fake-indexeddb, oxlint |
@@ -93,6 +97,7 @@ Não há servidor, conta nem chave de API.
 - `Match`: uma partida, com resultado, quem começou, Leader do adversário, data e observação. Guarda nome e Leader do deck, e por isso continua legível se o deck for excluído.
 - `ManualPrice`: preço em reais informado para uma impressão ou selado.
 - `PortfolioDay`: valor e custo do dia, em real e dólar.
+- `CloudLink` e `CloudBase`: repositório, token e último estado em comum com a nuvem. Ficam em tabela própria, fora do backup.
 - `Settings`: tema, moeda, câmbio informado, cópias para guardar.
 
 A fila do scanner, o zoom e a troca em andamento (`Trade`: cartas e dinheiro de cada lado) ficam no `localStorage`: são rascunho, não coleção, e por isso não entram no backup.
@@ -126,6 +131,13 @@ A fila do scanner, o zoom e a troca em andamento (`Trade`: cartas e dinheiro de 
 - **Imagem desenhada no aparelho.** Usa as miniaturas já em cache e não envia nada a servidor. Fica pronta antes do toque, porque o navegador só abre o compartilhamento logo depois dele.
 - **Empate conta como partida jogada.** Taxa de vitória é vitórias sobre o total.
 - **Carta sem preço não vira zero em silêncio.** A comparação avisa que está incompleta e não mostra percentual até haver um valor combinado.
+- **Sincronizar é juntar três estados.** Cada aparelho guarda o último estado em comum com a nuvem. Comparando com ele, sabe-se quem mudou, incluiu ou excluiu cada item, sem precisar marcar exclusões nos dados.
+- **Conflito no mesmo item: vale o mais recente.** Entre alterar e excluir, vale alterar, para não perder dados. A comparação usa o relógio de cada aparelho.
+- **Nada é gravado às cegas.** O GitHub só aceita a gravação de quem leu a versão atual. Se outro aparelho gravou antes, a rodada recomeça. O que muda no app durante a rodada não é tocado e sobe na seguinte.
+- **Arquivo ilegível ou de versão mais nova interrompe tudo.** O app avisa e não grava por cima.
+- **O arquivo da nuvem é um backup, com um item por linha.** O histórico do GitHub fica legível, e cada versão pode ser importada.
+- **Retrato diário não provoca envio sozinho**, exceto no primeiro de cada dia. Ele se refaz a cada abertura, e dois aparelhos com câmbios diferentes ficariam se corrigindo.
+- **Trocar de serviço.** Basta outra implementação de `CloudFile`: conferir, ler e gravar com versão.
 - **Backup é tudo ou nada; CSV aproveita as linhas boas** e lista as ruins.
 - **Correções manuais.** `scripts/catalog/corrections.json` conserta erros da fonte em atributos que afetam filtros e decks.
 
@@ -140,6 +152,9 @@ A fila do scanner, o zoom e a troca em andamento (`Trade`: cartas e dinheiro de 
 - 27 promos e os sets ainda não lançados estão sem bloco confirmado.
 - "O que falta" olha um deck por vez: a mesma cópia conta em todos os decks que a usam.
 - O scanner foi medido com imagens reais degradadas por programa, não com um celular. Cópias da mesma carta trocadas dentro da moldura contam como uma; use o botão +.
+- A mesma carta cadastrada à mão em dois aparelhos antes de sincronizar vira dois lotes, e as cópias se somam.
+- A mesma carta somada em dois aparelhos sem internet não soma as duas mudanças: vale a mais recente.
+- A cada mudança o arquivo inteiro é enviado: cerca de 0,4 KB por lote. O GitHub aceita até 100 MB.
 - Só há uma troca em andamento por vez, sem histórico, e o desfazer some ao sair da tela.
 - O total da imagem compartilhada usa o preço de mercado da carta comum, e pode diferir da aba Valor, que considera graduação e valor por lote.
 - O scanner não lê DON!!, que não tem código, nem distingue variantes.

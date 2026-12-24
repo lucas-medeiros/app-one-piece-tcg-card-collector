@@ -257,3 +257,4 @@ a.row { color: inherit; text-decoration: none; } .row-text .error, .lack { font-
 .done-rows > li { padding: 9px 0; border-top: 1px solid var(--line); } .done-lots li { display: flex; align-items: center; gap: 12px; padding: 6px 0; font-size: .92rem; } .done-lots span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .done-lots .stepper { flex: 0 0 118px; } .done-rows + .check { margin-top: 8px; }
 .share-pages { display: grid; gap: 12px; } .share-pages img { width: 100%; max-width: 460px; justify-self: center; border-radius: 8px; border: 1px solid var(--line); }
 div.row { cursor: default; } .match[data-result='win'] .row-value b { color: var(--deep); } .match[data-result='loss'] .row-value b { color: var(--mark); } .chips small { opacity: .75; }
+.steps { display: grid; gap: 12px; padding-left: 20px; list-style: decimal; } .steps small { display: block; margin-top: 2px; color: var(--soft); font-size: .86rem; }

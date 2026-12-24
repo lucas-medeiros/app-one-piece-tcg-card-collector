@@ -4,6 +4,7 @@ import { fromCsv, toCsv, type CsvImport } from '../domain/csv';
 import { parseDecimal } from '../domain/money';
 import { repo, useApp } from '../data/store';
 import { Segmented, toast } from '../ui/bits';
+import { CloudPanel } from '../ui/CloudPanel';
 import { date, dateTime, plural } from '../ui/labels';
 import { saveFile } from '../ui/share';
 import { Sheet } from '../ui/Sheet';
@@ -11,7 +12,7 @@ import { Sheet } from '../ui/Sheet';
 type Pending = { kind: 'csv'; result: CsvImport } | ({ kind: 'json' } & ParsedBackup);
 
 export function SettingsPage() {
-  const { settings, stored, items, sealed, wishlist, binders, decks, matches, index, sync } = useApp();
+  const { settings, stored, items, sealed, wishlist, binders, decks, matches, index, sync, cloud } = useApp();
   const [rate, setRate] = useState(settings.usdBrl ? String(settings.usdBrl).replace('.', ',') : '');
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -45,7 +46,7 @@ export function SettingsPage() {
       <header className="top"><h1>Ajustes</h1></header>
 
       <section className="panel"><h2>Seus dados</h2>
-        <p>A coleção fica só neste aparelho. Limpar os dados do navegador apaga tudo, então guarde um backup de vez em quando.</p>
+        <p>{cloud.link ? 'A coleção fica neste aparelho e no seu repositório do GitHub. O backup é uma cópia a mais, que não depende de nenhum dos dois.' : 'A coleção fica só neste aparelho. Limpar os dados do navegador apaga tudo, então guarde um backup de vez em quando.'}</p>
         <p className="hint">{settings.lastBackupAt ? `Último backup: ${dateTime(settings.lastBackupAt)}.` : 'Nenhum backup feito ainda.'} {persisted === false && 'O navegador pode apagar os dados se faltar espaço; instalar o app reduz esse risco.'}</p>
         <div className="actions">
           <button type="button" className="btn primary" disabled={!hasData} onClick={() => void exportJson()}>Fazer backup (JSON)</button>
@@ -56,6 +57,8 @@ export function SettingsPage() {
         <p className="hint">O backup leva tudo: cartas, selados, desejos, pastas, decks, partidas, preços informados e registro diário. O CSV leva só as cartas.</p>
         {error && <p className="error" role="alert">{error}</p>}
       </section>
+
+      <CloudPanel />
 
       <section className="panel"><h2>Preferências</h2>
         <div className="setting"><span>Tema</span><Segmented label="Tema" value={settings.theme} options={[['auto', 'Automático'], ['light', 'Claro'], ['dark', 'Escuro']]} onChange={(theme) => void repo.saveSettings({ theme })} /></div>
@@ -84,7 +87,7 @@ export function SettingsPage() {
 }
 
 function ImportSheet({ pending, onClose }: { pending: Pending; onClose: () => void }) {
-  const { items: current } = useApp();
+  const { items: current, cloud } = useApp();
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const data = pending.kind === 'json' ? pending.data : { items: pending.result.items };
   const { items } = data;
@@ -112,6 +115,7 @@ function ImportSheet({ pending, onClose }: { pending: Pending; onClose: () => vo
         <Segmented label="Como importar" value={mode} options={[['merge', 'Juntar'], ['replace', 'Substituir tudo']]} onChange={setMode} />
         <p className="hint">{mode === 'merge' ? `${plural(items.length - updates, 'lote novo', 'lotes novos')} e ${plural(updates, 'já existente, que será atualizado', 'já existentes, que serão atualizados')}. O resto da coleção fica como está.` : `Sua coleção atual, com ${plural(current.length, 'lote', 'lotes')}, será apagada e trocada pelo arquivo.${pending.kind === 'json' && pending.data.sealed ? ` Selados, desejos, pastas${pending.data.decks ? ', decks' : ''}${pending.data.matches ? ', partidas' : ''} e registro diário também.` : ''}`}</p>
       </>}
+      {cloud.link && <p className="hint">A sincronização está ligada: {mode === 'replace' ? 'a troca, com as exclusões, também vale' : 'o que entrar aqui também vai'} para os outros aparelhos.</p>}
       {pending.kind === 'csv' && pending.result.errors.length > 0 && <div className="notice"><p className="error">{plural(pending.result.errors.length, 'linha não pode', 'linhas não podem')} ser importadas:</p><ul>{pending.result.errors.slice(0, 50).map((e) => <li key={e.line}>Linha {e.line}: {e.reason}</li>)}</ul></div>}
       {pending.kind === 'csv' && pending.result.guessed.length > 0 && <div className="notice"><p>{plural(pending.result.guessed.length, 'linha não diz', 'linhas não dizem')} a variante. {pending.result.guessed.length === 1 ? 'Ela entra' : 'Elas entram'} como versão comum: {pending.result.guessed.slice(0, 20).map((g) => g.code).join(', ')}{pending.result.guessed.length > 20 && '…'}</p></div>}
     </Sheet>

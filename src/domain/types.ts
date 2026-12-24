@@ -158,6 +158,8 @@ export interface WishlistItem {
   currency: Currency;
   note: string;
   createdAt: string;
+  /** Ausente em registros anteriores à sincronização. */
+  updatedAt?: string;
 }
 
 export interface BinderSlot { printingId: string; code: string; name: string }
@@ -199,6 +201,7 @@ export interface Match {
   date: string; // AAAA-MM-DD
   note: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 /** Retrato do dia. Guarda as duas moedas com o câmbio daquele dia. */

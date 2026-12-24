@@ -37,7 +37,7 @@ it('excluir o deck mantém as partidas', async () => {
   const match = m('win', 'X');
   await repo.saveMatch(match);
   await repo.removeDeck('a');
-  expect(await repo.matches()).toEqual([match]);
+  expect(await repo.matches()).toMatchObject([match]);
   await repo.saveMatch({ ...match, result: 'loss' });
   expect((await repo.matches()).map((x) => x.result)).toEqual(['loss']);
   await repo.removeMatch(match.id);

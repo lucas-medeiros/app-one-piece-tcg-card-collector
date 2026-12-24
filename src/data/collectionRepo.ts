@@ -1,8 +1,9 @@
 import type { Table } from 'dexie';
-import type { CollectionDb } from './db';
+import type { CloudBase, CloudLink, CollectionDb } from './db';
 import { DEFAULT_SETTINGS, type Binder, type CollectionItem, type Deck, type Match, type PortfolioDay, type SealedItem, type Settings, type UserData, type WishlistItem } from '../domain/types';
 import type { Entry } from '../domain/catalogIndex';
 import { isPlain, newItem, type ItemDetails } from '../domain/collection';
+import { normalize, rowsById, same, TABLES } from '../domain/merge';
 import { parseSettings } from '../domain/validate';
 
 export interface TradeChange { take: { lotId: string; quantity: number }[]; add: { entry: Entry; details: Partial<ItemDetails> }[]; unwish: string[] }
@@ -80,7 +81,7 @@ export class CollectionRepo {
   removeSealed = (id: string) => this.db.sealed.delete(id);
 
   wishlist = () => this.db.wishlist.toArray();
-  saveWish = (w: WishlistItem) => this.db.wishlist.put(w);
+  saveWish = (w: WishlistItem) => this.db.wishlist.put({ ...w, updatedAt: new Date().toISOString() });
   removeWish = (printingId: string) => this.db.wishlist.delete(printingId);
 
   binders = () => this.db.binders.toArray();
@@ -104,7 +105,7 @@ export class CollectionRepo {
   removeDeck = (id: string) => this.db.decks.delete(id);
 
   matches = () => this.db.matches.toArray();
-  saveMatch = (m: Match) => this.db.matches.put(m);
+  saveMatch = (m: Match) => this.db.matches.put({ ...m, updatedAt: new Date().toISOString() });
   removeMatch = (id: string) => this.db.matches.delete(id);
 
   manual = () => this.db.manual.toArray();
@@ -140,6 +141,44 @@ export class CollectionRepo {
       await put(days, data.days);
     });
   };
+
+  cloudLink = async () => ((await this.db.cloud.get('link')) as CloudLink | undefined) ?? null;
+  cloudBase = async () => ((await this.db.cloud.get('base')) as CloudBase | undefined) ?? null;
+  /** Mudar de repositório descarta a base: o estado em comum era com o outro. Trocar só o token a mantém. */
+  connectCloud = (repo: string, token: string) =>
+    this.db.transaction('rw', this.db.cloud, async () => {
+      if ((await this.cloudLink())?.repo !== repo) await this.db.cloud.delete('base');
+      await this.db.cloud.put({ key: 'link', repo, token, lastSyncAt: null, error: null });
+    });
+  noteCloud = (patch: Partial<Pick<CloudLink, 'lastSyncAt' | 'error'>>) =>
+    this.db.transaction('rw', this.db.cloud, async () => { const l = await this.cloudLink(); if (l) await this.db.cloud.put({ ...l, ...patch }); });
+  /** Apaga o token e a base deste aparelho. A coleção fica, aqui e na nuvem. */
+  disconnectCloud = () => this.db.cloud.clear();
+
+  /** Desfaz uma ligação que não deu certo. */
+  restoreCloud = (link: CloudLink | null, base: CloudBase | null) =>
+    this.db.transaction('rw', this.db.cloud, async () => {
+      await this.db.cloud.clear();
+      await this.db.cloud.bulkPut([link, base].filter((x) => x !== null));
+    });
+
+  /**
+   * Grava o resultado da junção. `seen` é o que havia aqui quando ela foi feita: o que mudou depois disso não é tocado,
+   * e, como difere da base nova, sobe na próxima rodada.
+   */
+  receive = (seen: UserData, merged: UserData, base: Omit<CloudBase, 'key'>) =>
+    this.db.transaction('rw', [...TABLES.map((t) => this.db[t]), this.db.cloud], async () => {
+      if (!(await this.cloudLink())) return; // desligada enquanto a rede respondia
+      const now = normalize(await this.exportAll());
+      for (const t of TABLES) {
+        const table = this.db[t] as unknown as Table<object, string>;
+        const [before, after, current] = [rowsById(t, seen), rowsById(t, merged), rowsById(t, now)];
+        const free = (id: string) => !same(before.get(id), after.get(id)) && same(before.get(id), current.get(id));
+        await table.bulkPut([...after].filter(([id]) => free(id)).map(([, row]) => row));
+        await table.bulkDelete([...before.keys()].filter((id) => !after.has(id) && free(id)));
+      }
+      await this.db.cloud.put({ key: 'base', ...base });
+    });
 
   settings = async (): Promise<Settings> => parseSettings((await this.db.settings.get('user')) ?? DEFAULT_SETTINGS);
   saveSettings = (patch: Partial<Settings>) =>

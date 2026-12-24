@@ -1,6 +1,6 @@
 # Convés
 
-App pessoal para controlar uma coleção de One Piece Card Game. Roda no navegador, instala no celular, mostra quanto ela vale, monta e confere decks, registra partidas, lê cartas pela câmera, funciona sem internet e não tem conta nem mensalidade. A coleção fica só no seu aparelho.
+App pessoal para controlar uma coleção de One Piece Card Game. Roda no navegador, instala no celular, mostra quanto ela vale, monta e confere decks, registra partidas, lê cartas pela câmera, funciona sem internet e não tem conta nem mensalidade. A coleção fica só no seu aparelho, a menos que você ligue a sincronização com um repositório privado seu.
 
 > Projeto não oficial, sem afiliação com Bandai, Shueisha ou Toei Animation. O repositório não contém textos, preços nem imagens de cartas.
 
@@ -21,7 +21,7 @@ Sem internet, `npm run catalog:sample` cria um catálogo pequeno com cartas fict
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | Testes de progresso, filtros, valor, histórico, câmbio, pastas, decks, leitura do scanner, trocas, compartilhamento, partidas, CSV, backup, sincronização e normalização |
+| `npm test` | Testes de progresso, filtros, valor, histórico, câmbio, pastas, decks, leitura do scanner, trocas, compartilhamento, partidas, CSV, backup, sincronização entre aparelhos, atualização do catálogo e normalização |
 | `npm run lint` | Verificação estática |
 | `npm run build` | Checa tipos e gera `dist/` |
 | `npm run preview` | Serve o `dist/`, com o modo offline ativo |
@@ -66,6 +66,26 @@ Em **Coleção → Trocas**, escolha o que você dá e o que recebe, com dinheir
 ## Compartilhar
 
 Em **Coleção** e em **Desejos**, o botão **Compartilhar** gera imagem ou texto, com ou sem preços. Na coleção, ele leva a lista que está na tela: todas, repetidas ou para troca. As imagens são criadas no aparelho, com 30 cartas cada e no máximo 10 por vez; o texto leva todas.
+
+## Sincronizar aparelhos (opcional)
+
+A mesma coleção no celular e no computador, guardada em um repositório **privado** seu no GitHub. É grátis e não passa por nenhum outro servidor.
+
+**No primeiro aparelho**, abra **Ajustes → Ligar sincronização**. Os links dos dois primeiros passos já vêm preenchidos:
+
+1. Crie o repositório privado, por exemplo `conves-dados`. Pode ficar vazio.
+2. Crie um token de acesso (*fine-grained*) só para ele: em **Repository access**, marque **Only select repositories** e escolha o repositório; em **Permissions**, confira **Contents: Read and write**.
+3. Cole no app o nome do repositório e o token.
+
+**Nos outros aparelhos**, repita os passos 2 e 3 com o mesmo repositório. Se os dois lados já tiverem dados, o app pergunta se junta ou se fica só com os do GitHub.
+
+- **Quando acontece:** ao abrir o app, ao voltar para ele e poucos segundos depois de cada mudança. Sem internet, tudo continua funcionando e sobe depois.
+- **Conflito:** a junção é item por item. Se o mesmo item mudar em dois aparelhos antes de sincronizar, vale a mudança mais recente.
+- **O que não sincroniza:** tema, moeda, câmbio informado, a fila do scanner e a troca em andamento.
+- **Voltar no tempo:** no repositório, abra `conves.json` → **History**, escolha uma versão e baixe o arquivo. No app, use *Importar arquivo* → *Substituir tudo*. A volta vale para todos os aparelhos.
+- **Token vencido:** aparece um ponto em Ajustes. Crie outro e use **Trocar token**. As cartas continuam no aparelho.
+
+**Segurança.** O token fica no banco local do navegador e não entra no backup, no repositório nem neste código. Quem conseguir o token lê e altera a coleção, mas não o resto da conta, desde que ele tenha sido criado só para esse repositório. Se perder um aparelho, revogue o token dele em **GitHub → Settings → Developer settings**. Outros sites publicados em `lucas-medeiros.github.io` dividem o mesmo armazenamento do navegador com o Convés: não publique ali nada em que você não confie. O app se recusa a usar um repositório público.
 
 ## Backup
 

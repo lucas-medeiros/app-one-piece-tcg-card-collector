@@ -71,6 +71,7 @@ export function parseWish(v: unknown): WishlistItem | string {
   return {
     printingId: str(v.printingId), snapshot: { code: str(s.code), name: str(s.name), label: str(s.label), setCode: str(s.setCode) },
     priority: v.priority, targetPrice: v.targetPrice, currency: v.currency, note: str(v.note), createdAt: str(v.createdAt) || new Date().toISOString(),
+    ...(str(v.updatedAt) && { updatedAt: str(v.updatedAt) }),
   };
 }
 
@@ -110,7 +111,7 @@ export function parseMatch(v: unknown): Match | string {
   if (v.first !== null && typeof v.first !== 'boolean') return 'ordem de início inválida';
   if (!isIsoDate(str(v.date))) return 'data inválida';
   const leader = (x: unknown) => (isObj(x) && str(x.code) ? { code: str(x.code), name: str(x.name) } : null);
-  return { id: str(v.id), deckId: str(v.deckId), deck: { name: str(v.deck.name), leader: leader(v.deck.leader) }, opponent: leader(v.opponent), result: v.result, first: v.first, date: str(v.date), note: str(v.note), createdAt: str(v.createdAt) || new Date().toISOString() };
+  return { id: str(v.id), deckId: str(v.deckId), deck: { name: str(v.deck.name), leader: leader(v.deck.leader) }, opponent: leader(v.opponent), result: v.result, first: v.first, date: str(v.date), note: str(v.note), createdAt: str(v.createdAt) || new Date().toISOString(), ...(str(v.updatedAt) && { updatedAt: str(v.updatedAt) }) };
 }
 
 export function parseManual(v: unknown): ManualPrice | string {

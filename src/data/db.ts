@@ -1,5 +1,6 @@
-import Dexie, { type EntityTable } from 'dexie';
-import type { Binder, Catalog, CollectionItem, Deck, ManualPrice, Manifest, Match, PortfolioDay, PriceFile, PriceHistory, SealedItem, Settings, WishlistItem } from '../domain/types';
+import Dexie, { type EntityTable, type Table } from 'dexie';
+import type { CloudErrorKind } from './github';
+import type { Binder, Catalog, CollectionItem, Deck, ManualPrice, Manifest, Match, PortfolioDay, PriceFile, PriceHistory, SealedItem, Settings, UserData, WishlistItem } from '../domain/types';
 
 /** Dois bancos de propósito: atualizar ou apagar o catálogo não tem como tocar na coleção. */
 export interface StoredCatalog { key: 'current'; manifest: Manifest; catalog: Catalog; prices: PriceFile; checkedAt: string }
@@ -17,6 +18,11 @@ export class CatalogDb extends Dexie {
   }
 }
 
+/** Ligação com a nuvem. Fica fora do backup e da tabela de ajustes porque tem o token. */
+export interface CloudLink { key: 'link'; repo: string; token: string; lastSyncAt: string | null; error: { kind: CloudErrorKind; message: string } | null }
+/** Último estado em comum com a nuvem e a versão do arquivo em que ele está. */
+export interface CloudBase { key: 'base'; sha: string; data: UserData }
+
 export class CollectionDb extends Dexie {
   items!: EntityTable<CollectionItem, 'id'>;
   settings!: EntityTable<Settings & { key: 'user' }, 'key'>;
@@ -27,6 +33,7 @@ export class CollectionDb extends Dexie {
   days!: EntityTable<PortfolioDay, 'date'>;
   decks!: EntityTable<Deck, 'id'>;
   matches!: EntityTable<Match, 'id'>;
+  cloud!: Table<CloudLink | CloudBase, 'link' | 'base'>;
   constructor(name = 'conves-colecao') {
     super(name);
     this.version(1).stores({ items: 'id, printingId', settings: 'key' });
@@ -34,6 +41,7 @@ export class CollectionDb extends Dexie {
       .upgrade((tx) => tx.table('items').toCollection().modify((i: CollectionItem) => { i.valueBrl ??= null; }));
     this.version(3).stores({ decks: 'id' });
     this.version(4).stores({ matches: 'id' });
+    this.version(5).stores({ cloud: 'key' });
   }
 }
 
