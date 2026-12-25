@@ -12,6 +12,7 @@ import { DecksPage } from './pages/DecksPage';
 import { MatchesPage } from './pages/MatchesPage';
 import { ScanPage } from './pages/ScanPage';
 import { SealedPage } from './pages/SealedPage';
+import { OpeningPage, OpeningsPage } from './pages/OpeningsPage';
 import { SalesPage } from './pages/SalesPage';
 import { SearchPage } from './pages/SearchPage';
 import { DonPage, SetPage } from './pages/SetPage';
@@ -46,7 +47,7 @@ function Shell() {
   return (
     <>
       <nav className="nav" aria-label="Principal">{NAV.map(([to, text, icon]) => {
-        const inside = (to === '/' && /^\/(sets|don)/.test(pathname)) || (to === '/decks' && /^\/(decks\/|partidas)/.test(pathname)) || (to === '/valor' && pathname === '/vendas') || (to === '/colecao' && /^\/(lote|scanner|pastas|selados|desejos|trocas)/.test(pathname));
+        const inside = (to === '/' && /^\/(sets|don)/.test(pathname)) || (to === '/decks' && /^\/(decks\/|partidas)/.test(pathname)) || (to === '/valor' && pathname === '/vendas') || (to === '/colecao' && /^\/(lote|scanner|pastas|selados|aberturas|desejos|trocas)/.test(pathname));
         return <NavLink key={to} to={to} end className={({ isActive }) => (isActive || inside ? 'on' : '')}><span className="nav-icon"><Icon name={icon} />{to === '/colecao' && hits.size > 0 && <i />}{to === '/ajustes' && stuck && <i />}</span>{text}{to === '/colecao' && hits.size > 0 && <span className="sr">, desejo no preço-alvo</span>}{to === '/ajustes' && stuck && <span className="sr">, sincronização parada</span>}</NavLink>;
       })}</nav>
       <Routes>
@@ -60,6 +61,8 @@ function Shell() {
         <Route path="/pastas" element={<BindersPage />} />
         <Route path="/pastas/:id" element={<BinderPage />} />
         <Route path="/selados" element={<SealedPage />} />
+        <Route path="/aberturas" element={<OpeningsPage />} />
+        <Route path="/aberturas/:id" element={<OpeningPage />} />
         <Route path="/desejos" element={<WishlistPage />} />
         <Route path="/trocas" element={<TradePage />} />
         <Route path="/decks" element={<DecksPage />} />

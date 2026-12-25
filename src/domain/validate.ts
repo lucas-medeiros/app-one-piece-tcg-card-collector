@@ -1,6 +1,6 @@
 import {
   CONDITIONS, CURRENCIES, DEFAULT_SETTINGS, GRADERS, LANGUAGES, RESULTS,
-  type Binder, type Catalog, type CollectionItem, type Deck, type FxRate, type ManualPrice, type Manifest, type Match, type PortfolioDay, type PriceFile, type PriceHistory, type Sale, type SealedItem, type Settings, type WishlistItem,
+  type Binder, type Catalog, type CollectionItem, type Deck, type FxRate, type ManualPrice, type Manifest, type Match, type OpenedCard, type Opening, type PortfolioDay, type PriceFile, type PriceHistory, type Sale, type SealedItem, type Settings, type WishlistItem,
 } from './types';
 
 type Obj = Record<string, unknown>;
@@ -124,6 +124,32 @@ export function parseSale(v: unknown): Sale | string {
   if (v.kind === 'card') { const lot = parseItem(v.lot); return typeof lot === 'string' ? lot : { ...sale, kind: 'card', lot }; }
   if (v.kind === 'sealed') { const lot = parseSealed(v.lot); return typeof lot === 'string' ? lot : { ...sale, kind: 'sealed', lot }; }
   return 'tipo de venda inválido';
+}
+
+function parseOpenedCard(v: unknown): OpenedCard | null {
+  if (!isObj(v) || !str(v.printingId) || !isObj(v.snapshot) || !str(v.snapshot.code) || !str(v.snapshot.name)) return null;
+  if (!isQuantity(v.quantity) || !amountOrNull(v.usd) || (v.finish !== null && v.finish !== 'normal' && v.finish !== 'foil')) return null;
+  const s = v.snapshot;
+  return { printingId: str(v.printingId), finish: v.finish, snapshot: { code: str(s.code), name: str(s.name), label: str(s.label), setCode: str(s.setCode) }, quantity: v.quantity, usd: v.usd };
+}
+
+export function parseOpening(v: unknown): Opening | string {
+  if (!isObj(v) || !str(v.id) || !str(v.productId)) return 'sem identificador';
+  if (!isObj(v.snapshot) || !str(v.snapshot.name)) return 'sem nome do produto';
+  if (!isQuantity(v.quantity)) return 'quantidade inválida';
+  if (!amountOrNull(v.pricePaid) || !oneOf(CURRENCIES, v.currency)) return 'preço pago inválido';
+  if (!isIsoDate(str(v.date))) return 'data inválida';
+  if (v.usdBrl !== null && !(amount(v.usdBrl) && v.usdBrl > 0)) return 'câmbio inválido';
+  if (typeof v.collect !== 'boolean') return 'opção de coleção inválida';
+  const sealed = v.sealed === null ? null : parseSealed(v.sealed);
+  if (typeof sealed === 'string') return sealed;
+  const cards = Array.isArray(v.cards) ? v.cards.map(parseOpenedCard) : [null];
+  if (cards.includes(null)) return 'carta inválida';
+  const now = new Date().toISOString();
+  return {
+    id: str(v.id), productId: str(v.productId), snapshot: { name: str(v.snapshot.name), setCode: str(v.snapshot.setCode) }, quantity: v.quantity, pricePaid: v.pricePaid, currency: v.currency,
+    date: str(v.date), note: str(v.note), usdBrl: v.usdBrl, collect: v.collect, sealed, cards: cards as OpenedCard[], createdAt: str(v.createdAt) || now, updatedAt: str(v.updatedAt) || now,
+  };
 }
 
 export function parseManual(v: unknown): ManualPrice | string {

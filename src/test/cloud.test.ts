@@ -165,7 +165,7 @@ describe('dois aparelhos', () => {
     await syncOnce(phone, cloud);
     expect([await total(phone, 'x:101'), fromCloudFile(cloud.text!).items.length]).toEqual([1, 1]);
   });
-  it.each([['de versão mais nova', '"format": 5', '"format": 99'], ['corrompido', '"quantity":1', '"quantity":-1']])('arquivo %s: nada muda em nenhum lado', async (_, from, to) => {
+  it.each([['de versão mais nova', '"format": 6', '"format": 99'], ['corrompido', '"quantity":1', '"quantity":-1']])('arquivo %s: nada muda em nenhum lado', async (_, from, to) => {
     await phone.quickAdd(entry('x:101'));
     await syncOnce(phone, cloud);
     const broken = cloud.text = cloud.text!.replace(from, to);

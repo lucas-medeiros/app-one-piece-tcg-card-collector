@@ -1,11 +1,13 @@
 import type { Table } from 'dexie';
 import type { CloudBase, CloudLink, CollectionDb } from './db';
-import { DEFAULT_SETTINGS, type Binder, type CollectionItem, type Deck, type Match, type PortfolioDay, type Sale, type SaleTerms, type SealedItem, type Settings, type UserData, type WishlistItem } from '../domain/types';
+import { DEFAULT_SETTINGS, type Binder, type CollectionItem, type Deck, type Match, type Opening, type OpeningTerms, type PortfolioDay, type Sale, type SaleTerms, type SealedItem, type Settings, type UserData, type WishlistItem } from '../domain/types';
 import type { Entry } from '../domain/catalogIndex';
 import { isPlain, newItem, type ItemDetails } from '../domain/collection';
+import { changeCards, type PulledCard } from '../domain/openings';
 import { NO_DATA, normalize, rowsById, same, TABLES } from '../domain/merge';
 import { parseSettings } from '../domain/validate';
 
+type OpenedFinish = CollectionItem['finish'];
 export interface TradeChange { take: { lotId: string; quantity: number }[]; add: { entry: Entry; details: Partial<ItemDetails> }[]; unwish: string[] }
 /** Estado das cartas envolvidas antes e depois da troca. Só vale para desfazer enquanto nada mais mexeu nelas. */
 export interface TradeUndo { ids: string[]; before: CollectionItem[]; after: CollectionItem[]; wishes: WishlistItem[] }
@@ -133,18 +135,92 @@ export class CollectionRepo {
       const s = await this.db.sales.get(id);
       if (s) await this.db.sales.put({ ...s, ...terms, updatedAt: new Date().toISOString() });
     });
-  /** Devolve as cópias à coleção e apaga a venda. Se o lote ainda existe igual, soma nele; se mudou, volta como lote à parte. */
+  /** Devolve cópias que tinham saído. Se o lote ainda existe igual, soma nele; se mudou, voltam como lote à parte. */
+  private giveBack = async (table: Table<Sale['lot'], string>, lot: Sale['lot']) => {
+    const old = await table.get(lot.id), now = new Date().toISOString();
+    const bare = (l: Sale['lot']) => JSON.stringify(Object.entries({ ...l, quantity: 0, updatedAt: '' }).sort(([a], [b]) => a.localeCompare(b)));
+    if (!old) await table.add({ ...lot, updatedAt: now });
+    else if (bare(old) === bare(lot)) await table.put({ ...old, quantity: old.quantity + lot.quantity, updatedAt: now });
+    else await table.add({ ...lot, id: crypto.randomUUID(), updatedAt: now });
+  };
+  /** Devolve as cópias à coleção e apaga a venda. */
   undoSale = (id: string) =>
     this.db.transaction('rw', this.db.items, this.db.sealed, this.db.sales, async () => {
       const s = await this.db.sales.get(id);
       if (!s) return;
-      const table = (s.kind === 'card' ? this.db.items : this.db.sealed) as unknown as Table<Sale['lot'], string>;
-      const old = await table.get(s.lot.id), now = new Date().toISOString();
-      const bare = (l: Sale['lot']) => JSON.stringify(Object.entries({ ...l, quantity: 0, updatedAt: '' }).sort(([a], [b]) => a.localeCompare(b)));
-      if (!old) await table.add({ ...s.lot, updatedAt: now });
-      else if (bare(old) === bare(s.lot)) await table.put({ ...old, quantity: old.quantity + s.lot.quantity, updatedAt: now });
-      else await table.add({ ...s.lot, id: crypto.randomUUID(), updatedAt: now });
+      await this.giveBack((s.kind === 'card' ? this.db.items : this.db.sealed) as unknown as Table<Sale['lot'], string>, s.lot);
       await this.db.sales.delete(id);
+    });
+
+  openings = () => this.db.openings.toArray();
+  /** Registra a abertura e, se o produto estava nos selados, tira as unidades de lá. */
+  openSealed = (product: Pick<Opening, 'productId' | 'snapshot' | 'quantity' | 'collect'>, terms: OpeningTerms, usdBrl: number | null, lotId: string | null): Promise<Opening> =>
+    this.db.transaction('rw', this.db.sealed, this.db.openings, async () => {
+      const lot = lotId === null ? null : await this.db.sealed.get(lotId), now = new Date().toISOString(), { quantity } = product;
+      if (lotId !== null) {
+        if (!lot || lot.quantity < quantity) throw new Error('Você não tem essa quantidade neste lote.');
+        if (lot.quantity === quantity) await this.db.sealed.delete(lotId);
+        else await this.db.sealed.put({ ...lot, quantity: lot.quantity - quantity, updatedAt: now });
+      }
+      const o: Opening = { ...product, ...terms, id: crypto.randomUUID(), usdBrl, sealed: lot ? { ...lot, quantity } : null, cards: [], createdAt: now, updatedAt: now };
+      await this.db.openings.add(o);
+      return o;
+    });
+  editOpening = (id: string, terms: OpeningTerms) =>
+    this.db.transaction('rw', this.db.openings, async () => {
+      const o = await this.db.openings.get(id);
+      if (o) await this.db.openings.put({ ...o, ...terms, updatedAt: new Date().toISOString() });
+    });
+  /** Tira cópias dos lotes sem detalhes, como os que a abertura cria. Devolve quantas não achou. */
+  private takePlain = async (printingId: string, finish: OpenedFinish, quantity: number) => {
+    let left = quantity;
+    for (const i of await this.db.items.where('printingId').equals(printingId).toArray()) {
+      if (!left || i.finish !== finish || !isPlain({ ...i, finish: null })) continue;
+      const n = Math.min(left, i.quantity);
+      if (n === i.quantity) await this.db.items.delete(i.id);
+      else await this.db.items.update(i.id, { quantity: i.quantity - n, updatedAt: new Date().toISOString() });
+      left -= n;
+    }
+    return left;
+  };
+  /**
+   * Soma ou tira cartas de uma abertura e, se ela alimenta a coleção, faz o mesmo lá.
+   * Devolve quantas cópias tiradas continuam na coleção, por terem ganhado detalhes ou já terem saído.
+   */
+  changeOpening = (id: string, rows: (PulledCard & { usd: number | null })[]): Promise<number> =>
+    this.db.transaction('rw', this.db.openings, this.db.items, async () => {
+      const o = await this.db.openings.get(id), stayed = new Map<string, number>();
+      if (!o) return 0;
+      let cards = o.cards;
+      for (const { usd, ...r } of rows) {
+        const key = r.entry.printing.id, had = cards.find((c) => c.printingId === key && c.finish === r.finish)?.quantity ?? 0;
+        cards = changeCards(cards, r, usd);
+        if (!o.collect) continue;
+        if (r.quantity < 0) { stayed.set(key, (stayed.get(key) ?? 0) + await this.takePlain(key, r.finish, Math.min(had, -r.quantity))); continue; }
+        // Troca de acabamento: a cópia que não pôde sair já está na coleção, e somá-la de novo a duplicaria.
+        const extra = Math.min(stayed.get(key) ?? 0, r.quantity), n = r.quantity - extra;
+        stayed.set(key, (stayed.get(key) ?? 0) - extra);
+        if (n) await this.addPulled(r.entry, r.finish, n);
+      }
+      await this.db.openings.put({ ...o, cards, updatedAt: new Date().toISOString() });
+      return [...stayed.values()].reduce((a, b) => a + b, 0);
+    });
+  private addPulled = async (e: Entry, finish: OpenedFinish, quantity: number) => {
+    if (finish === null) return this.quickAdd(e, quantity);
+    const lot = (await this.db.items.where('printingId').equals(e.printing.id).toArray()).find((i) => i.finish === finish && isPlain({ ...i, finish: null }));
+    if (lot) await this.db.items.update(lot.id, { quantity: lot.quantity + quantity, updatedAt: new Date().toISOString() });
+    else await this.db.items.add(newItem(e, { finish, quantity }));
+  };
+  /** Exclui o registro. As cartas e o produto só voltam ao que eram se `undo` pedir. Devolve quantas cópias não puderam sair da coleção. */
+  removeOpening = (id: string, undo: { cards: boolean; sealed: boolean }): Promise<number> =>
+    this.db.transaction('rw', this.db.openings, this.db.items, this.db.sealed, async () => {
+      const o = await this.db.openings.get(id);
+      if (!o) return 0;
+      let left = 0;
+      if (undo.cards && o.collect) for (const c of o.cards) left += await this.takePlain(c.printingId, c.finish, c.quantity);
+      if (undo.sealed && o.sealed) await this.giveBack(this.db.sealed as unknown as Table<Sale['lot'], string>, o.sealed);
+      await this.db.openings.delete(id);
+      return left;
     });
 
   manual = () => this.db.manual.toArray();
@@ -157,14 +233,14 @@ export class CollectionRepo {
   saveDay = (d: PortfolioDay) => this.db.days.put(d);
 
   exportAll = async (): Promise<UserData> => {
-    const [items, sealed, wishlist, binders, decks, matches, sales, manual, days] = await Promise.all([this.all(), this.sealed(), this.wishlist(), this.binders(), this.decks(), this.matches(), this.sales(), this.manual(), this.days()]);
-    return { items, sealed, wishlist, binders, decks, matches, sales, manual, days };
+    const [items, sealed, wishlist, binders, decks, matches, sales, openings, manual, days] = await Promise.all([this.all(), this.sealed(), this.wishlist(), this.binders(), this.decks(), this.matches(), this.sales(), this.openings(), this.manual(), this.days()]);
+    return { items, sealed, wishlist, binders, decks, matches, sales, openings, manual, days };
   };
 
   /** merge: atualiza registros de mesmo id e acrescenta os novos. replace: troca as listas que vieram. O que não veio fica como está. Tudo ou nada. */
   importData = (data: Partial<UserData>, mode: 'merge' | 'replace') => {
-    const { items, sealed, wishlist, binders, decks, matches, sales, manual, days } = this.db;
-    return this.db.transaction('rw', [items, sealed, wishlist, binders, decks, matches, sales, manual, days], async () => {
+    const { items, sealed, wishlist, binders, decks, matches, sales, openings, manual, days } = this.db;
+    return this.db.transaction('rw', [items, sealed, wishlist, binders, decks, matches, sales, openings, manual, days], async () => {
       const put = async <T>(table: Table<T, string>, rows: T[] | undefined) => {
         if (!rows) return;
         if (mode === 'replace') await table.clear();
@@ -177,6 +253,7 @@ export class CollectionRepo {
       await put(decks, data.decks);
       await put(matches, data.matches);
       await put(sales, data.sales);
+      await put(openings, data.openings);
       await put(manual, data.manual);
       await put(days, data.days);
     });

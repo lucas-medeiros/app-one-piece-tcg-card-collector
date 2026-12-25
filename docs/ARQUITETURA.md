@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado com vendas e custo para completar o set (24/12/2026).
+Atualizado com o registro de aberturas (25/12/2026).
 
 ## Visão geral
 
@@ -32,6 +32,9 @@ flowchart LR
     VAL -->|"preços"| SETC["domain/completion.ts<br/>(custo do que falta no set)"] --> UI
     DB1 --> SETC
     DB2 --> SETC
+    DB2 <-->|"abrir selado, anotar cartas"| OPEN["domain/openings.ts<br/>(custo x cartas que saíram)"] --> UI
+    VAL -->|"preços"| OPEN
+    SCAN -->|"fila da abertura"| OPEN
     DB2 --> MATCH["domain/matches.ts<br/>(taxa de vitória)"] --> UI
     DB1 --> VAL
     DB2 --> VAL --> UI
@@ -100,6 +103,7 @@ Não há servidor, conta nem chave de API. A sincronização, opcional, usa um t
 - `Deck`: nome, formato (Standard ou Extra), Leader e `DeckCard` (código, nome e quantidade); não altera a coleção.
 - `Match`: uma partida, com resultado, quem começou, Leader do adversário, data e observação. Guarda nome e Leader do deck, e por isso continua legível se o deck for excluído.
 - `Sale`: uma venda, com preço por cópia, taxas, data e câmbio do dia do registro. Guarda uma cópia do lote vendido, de carta ou selado: dele saem o custo e a devolução, se for desfeita.
+- `Opening`: um produto aberto, com unidades, preço pago, data, câmbio do dia do registro e as cartas que saíram (`OpenedCard`), cada uma com o preço em dólar de quando foi anotada. Guarda o lote de selados de origem, para poder devolvê-lo.
 - `ManualPrice`: preço em reais informado para uma impressão ou selado.
 - `PortfolioDay`: valor e custo do dia, em real e dólar.
 - `CloudLink` e `CloudBase`: repositório, token e último estado em comum com a nuvem. Ficam em tabela própria, fora do backup.
@@ -120,6 +124,9 @@ A fila do scanner, o zoom e a troca em andamento (`Trade`: cartas e dinheiro de 
 - **Venda guarda o câmbio.** O lucro de uma venda não muda com o dólar de amanhã. Vale o câmbio do dia do registro, mesmo que a data informada seja outra.
 - **Lucro da coleção e de vendas ficam separados.** Um muda com o mercado; o outro já aconteceu.
 - **Desfazer venda não apaga mudanças.** As cópias somam no lote de origem se ele continua igual; se mudou, voltam como lote à parte.
+- **Abertura é gravada aos poucos.** Cada carta anotada vai para o banco na hora, junto com a coleção e na mesma transação. Um box pode ser aberto em vários dias.
+- **Tirar carta da abertura só mexe em lote sem detalhes.** Se a cópia já ganhou condição, preço ou local, ela fica na coleção, e o app avisa.
+- **Scanner e cadastro em lote servem à abertura** com `?abertura=<id>` no endereço. A fila do scanner é separada por abertura.
 - **Custo do set básico usa a variante mais barata dentro do set**, a mesma regra do progresso. Impressões de outros sets não contam.
 - **Dois gráficos de evolução.** "Registro diário" é o que o app gravou em cada dia de uso. "Cartas de hoje" refaz o valor dos itens atuais a preços passados, e por isso funciona desde o primeiro dia.
 - **Altas e baixas usam o câmbio de hoje nas duas pontas.** Medem a carta, não o dólar. Os gráficos usam o câmbio de cada data.
@@ -155,6 +162,9 @@ A fila do scanner, o zoom e a troca em andamento (`Trade`: cartas e dinheiro de 
 - Catálogo e preços só da versão em inglês, sem preço por condição.
 - Custos em dólar são convertidos pelo câmbio de hoje, não pelo da compra. Em vendas, pelo do dia do registro.
 - Cartas dadas em troca não entram no lucro de vendas.
+- Cartas de uma abertura entram sem preço pago. O resultado da abertura aparece na página dela, não no lucro da aba Valor nem no de vendas.
+- O valor de uma abertura considera todas as cartas anotadas, mesmo as que já foram vendidas ou trocadas.
+- A mesma abertura alterada em dois aparelhos sem internet não junta as cartas: vale a versão mais recente.
 - O custo do set é soma de preços de mercado, sem frete, impostos nem diferença entre lojas.
 - Graduada sem valor próprio conta pelo preço da carta sem graduação; a tela avisa.
 - O retrato diário só é gravado nos dias em que o app é aberto.

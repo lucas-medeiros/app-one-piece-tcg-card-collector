@@ -1,6 +1,6 @@
 # Convés
 
-App pessoal para controlar uma coleção de One Piece Card Game. Roda no navegador, instala no celular, mostra quanto ela vale, registra vendas, monta e confere decks, registra partidas, lê cartas pela câmera, funciona sem internet e não tem conta nem mensalidade. A coleção fica só no seu aparelho, a menos que você ligue a sincronização com um repositório privado seu.
+App pessoal para controlar uma coleção de One Piece Card Game. Roda no navegador, instala no celular, mostra quanto ela vale, registra vendas e aberturas de boxes, monta e confere decks, registra partidas, lê cartas pela câmera, funciona sem internet e não tem conta nem mensalidade. A coleção fica só no seu aparelho, a menos que você ligue a sincronização com um repositório privado seu.
 
 > Projeto não oficial, sem afiliação com Bandai, Shueisha ou Toei Animation. O repositório não contém textos, preços nem imagens de cartas.
 
@@ -21,7 +21,7 @@ Sem internet, `npm run catalog:sample` cria um catálogo pequeno com cartas fict
 
 | Comando | O que faz |
 |---|---|
-| `npm test` | Testes de progresso, filtros, valor, vendas, custo para completar set, histórico, câmbio, pastas, decks, leitura do scanner, trocas, compartilhamento, partidas, CSV, backup, sincronização entre aparelhos, atualização do catálogo e normalização |
+| `npm test` | Testes de progresso, filtros, valor, vendas, aberturas, custo para completar set, histórico, câmbio, pastas, decks, leitura do scanner, trocas, compartilhamento, partidas, CSV, backup, sincronização entre aparelhos, atualização do catálogo e normalização |
 | `npm run lint` | Verificação estática |
 | `npm run build` | Checa tipos e gera `dist/` |
 | `npm run preview` | Serve o `dist/`, com o modo offline ativo |
@@ -62,6 +62,15 @@ Abra a carta em **Coleção**, ou o produto em **Selados**, e toque em **Vender*
 - As taxas são da venda toda, não por cópia.
 - Errou? Toque na venda para corrigir, ou use **Desfazer venda** para devolver as cartas.
 
+## Aberturas
+
+Abriu um box ou booster? Em **Coleção → Selados**, toque no produto e em **Abrir**. Se ele não estava nos selados, vá em **Aberturas → Registrar abertura**.
+
+- Anote o que saiu com **Escanear**, **Escolher** ou **Digitar códigos**. As cartas entram na coleção junto; não as cadastre de novo.
+- Já tinha cadastrado as cartas? Desmarque **Pôr na coleção** ao registrar.
+- Com o preço pago preenchido, o app diz se valeu o preço, com os valores de hoje.
+- Para corrigir ou excluir, toque no lápis. Na exclusão, você decide o que volta atrás.
+
 ## Completar um set
 
 A página do set mostra quanto custa o que falta, conforme o modo escolhido: no **básico**, a variante mais barata de cada código; no **master**, todas as impressões. Toque no valor ou em **Lista** para ver carta por carta, mandar tudo para os desejos ou copiar em texto. É preço de mercado, sem frete nem impostos.
@@ -101,7 +110,7 @@ A mesma coleção no celular e no computador, guardada em um repositório **priv
 
 ## Backup
 
-Em **Ajustes**, *Fazer backup (JSON)* salva tudo: cartas, selados, desejos, pastas, decks, partidas, vendas, preços informados e o registro diário de valor. Para restaurar ou levar a outro aparelho, use *Importar arquivo*. O CSV leva só as cartas e serve para editar em planilha: ao reimportar, a coluna `id_lote` atualiza os lotes em vez de duplicar.
+Em **Ajustes**, *Fazer backup (JSON)* salva tudo: cartas, selados, desejos, pastas, decks, partidas, vendas, aberturas, preços informados e o registro diário de valor. Para restaurar ou levar a outro aparelho, use *Importar arquivo*. O CSV leva só as cartas e serve para editar em planilha: ao reimportar, a coluna `id_lote` atualiza os lotes em vez de duplicar.
 
 CSV mínimo:
 

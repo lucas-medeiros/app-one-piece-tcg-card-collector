@@ -1,12 +1,12 @@
 import type { Settings, UserData } from './types';
-import { isObj, parseBinder, parseDay, parseDeckRecord, parseItem, parseManual, parseMatch, parseSale, parseSealed, parseSettings, parseWish } from './validate';
+import { isObj, parseBinder, parseDay, parseDeckRecord, parseItem, parseManual, parseMatch, parseOpening, parseSale, parseSealed, parseSettings, parseWish } from './validate';
 
-export interface Backup extends UserData { app: 'conves'; format: 5; exportedAt: string; settings: Settings }
+export interface Backup extends UserData { app: 'conves'; format: 6; exportedAt: string; settings: Settings }
 /** O que um backup antigo não tem fica ausente, e a importação não mexe naquela parte. */
 export interface ParsedBackup { exportedAt: string; settings: Settings; data: Partial<UserData> & Pick<UserData, 'items'> }
 
 export const createBackup = (data: UserData, settings: Settings, now = new Date().toISOString()): Backup =>
-  ({ app: 'conves', format: 5, exportedAt: now, settings, ...data });
+  ({ app: 'conves', format: 6, exportedAt: now, settings, ...data });
 
 /** Recusa o arquivo inteiro se algum item estiver corrompido: um backup restaurado pela metade perderia dados em silêncio. */
 export function parseBackup(json: string): ParsedBackup {
@@ -14,7 +14,7 @@ export function parseBackup(json: string): ParsedBackup {
   try { v = JSON.parse(json); } catch { throw new Error('O arquivo não é um JSON válido.'); }
   if (!isObj(v) || v.app !== 'conves') throw new Error('Este arquivo não é um backup do Convés.');
   const format = v.format;
-  if (format !== 1 && format !== 2 && format !== 3 && format !== 4 && format !== 5) throw new Error('Backup de uma versão mais nova do app. Atualize o Convés e tente de novo.');
+  if (format !== 1 && format !== 2 && format !== 3 && format !== 4 && format !== 5 && format !== 6) throw new Error('Backup de uma versão mais nova do app. Atualize o Convés e tente de novo.');
   const file = v;
   function list<T>(key: keyof UserData, what: string, parse: (raw: unknown) => T | string, idOf: (x: T) => string): T[] {
     const raw = file[key];
@@ -37,6 +37,7 @@ export function parseBackup(json: string): ParsedBackup {
       ...(format >= 3 && { decks: list('decks', 'decks', parseDeckRecord, (x) => x.id) }),
       ...(format >= 4 && { matches: list('matches', 'partidas', parseMatch, (x) => x.id) }),
       ...(format >= 5 && { sales: list('sales', 'vendas', parseSale, (x) => x.id) }),
+      ...(format >= 6 && { openings: list('openings', 'aberturas', parseOpening, (x) => x.id) }),
     },
   };
 }

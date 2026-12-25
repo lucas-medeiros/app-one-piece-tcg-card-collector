@@ -14,23 +14,31 @@ import { usePlaces } from '../ui/CardSheet';
 import { Icon } from '../ui/Icon';
 import { plural, VARIANT } from '../ui/labels';
 import { useLotForm } from '../ui/LotForm';
+import { useOpeningTarget, type OpeningTarget } from '../ui/useOpening';
 
-const QUEUE = 'leituras', ZOOM = 'zoom-scanner';
+const ZOOM = 'zoom-scanner';
 const ZOOMS = [['1', '1x'], ['1.5', '1,5x'], ['2', '2x'], ['3', '3x']] as const;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Mais comum primeiro, na ordem em que a pessoa costuma encontrar. */
-const byLikely = (options: Entry[]) => {
-  const first = defaultPrinting(options);
+const byLikely = (options: Entry[], likely: (o: Entry[]) => Entry[]) => {
+  const first = defaultPrinting(likely(options));
   return first ? [first, ...options.filter((o) => o !== first)] : [];
 };
 
 export function ScanPage() {
+  const target = useOpeningTarget();
+  // Uma fila por destino: leituras soltas não podem cair dentro de uma abertura, nem o contrário.
+  return <ScanQueue key={target?.id ?? ''} target={target} />;
+}
+
+function ScanQueue({ target }: { target: OpeningTarget | null }) {
   const { index } = useApp();
+  const QUEUE = target?.queue ?? 'leituras';
   const [reviewing, setReviewing] = useState(false);
   const printings = useCallback((code: string) => index.byCode.get(code)?.map((e) => e.printing.id) ?? [], [index]);
   const [rows, setRows] = useState<ScanRow[]>(() => parseQueue(localStorage.getItem(QUEUE), printings));
-  useEffect(() => { if (rows.length) localStorage.setItem(QUEUE, JSON.stringify(rows)); else localStorage.removeItem(QUEUE); }, [rows]);
+  useEffect(() => { if (rows.length) localStorage.setItem(QUEUE, JSON.stringify(rows)); else localStorage.removeItem(QUEUE); }, [rows, QUEUE]);
   const add = useCallback((code: string, quantity = 1) => setRows((r) => addRead(r, code, quantity, printings(code))), [printings]);
 
   return (
@@ -38,10 +46,11 @@ export function ScanPage() {
       <header className="top">
         <div className="crumbs">{reviewing
           ? <button type="button" className="icon-btn" aria-label="Voltar ao scanner" onClick={() => setReviewing(false)}><Icon name="back" /></button>
-          : <Link to="/colecao" className="icon-btn" aria-label="Voltar à coleção"><Icon name="back" /></Link>}
+          : <Link to={target?.path ?? '/colecao'} className="icon-btn" aria-label={target ? 'Voltar à abertura' : 'Voltar à coleção'}><Icon name="back" /></Link>}
           <h1>{reviewing ? 'Conferir leituras' : 'Scanner'}</h1></div>
+        {target && <p className="hint">Para a abertura de {target.name}</p>}
       </header>
-      {reviewing ? <Review rows={rows} setRows={setRows} onBack={() => setReviewing(false)} /> : <Scanner rows={rows} add={add} setRows={setRows} onReview={() => setReviewing(true)} />}
+      {reviewing ? <Review rows={rows} setRows={setRows} target={target} onBack={() => setReviewing(false)} /> : <Scanner rows={rows} add={add} setRows={setRows} onReview={() => setReviewing(true)} />}
     </main>
   );
 }
@@ -159,7 +168,7 @@ function Scanner({ rows, add, setRows, onReview }: { rows: ScanRow[]; add: (code
   </>;
 }
 
-function Review({ rows, setRows, onBack }: { rows: ScanRow[]; setRows: SetRows; onBack: () => void }) {
+function Review({ rows, setRows, target, onBack }: { rows: ScanRow[]; setRows: SetRows; target: OpeningTarget | null; onBack: () => void }) {
   const { index } = useApp();
   const navigate = useNavigate();
   const places = usePlaces();
@@ -177,10 +186,11 @@ function Review({ rows, setRows, onBack }: { rows: ScanRow[]; setRows: SetRows; 
     setSaving(true);
     try {
       const { quantity: _, ...common } = details;
-      await repo.addMany(ready.flatMap(({ id, quantity }) => { const entry = index.byId.get(id); return entry ? [{ entry, quantity }] : []; }), common);
+      const found = ready.flatMap(({ id, quantity }) => { const entry = index.byId.get(id); return entry ? [{ entry, quantity }] : []; });
+      if (target) await target.add(found); else await repo.addMany(found, common);
       setRows(() => rest);
       toast(plural(total, 'carta adicionada', 'cartas adicionadas'));
-      if (!rest.length) void navigate('/colecao');
+      if (!rest.length) void navigate(target?.path ?? '/colecao');
     } finally { setSaving(false); }
   };
 
@@ -190,7 +200,7 @@ function Review({ rows, setRows, onBack }: { rows: ScanRow[]; setRows: SetRows; 
     <ul className="scan-rows">{order.flatMap((code) => {
       const r = rows.find((x) => x.code === code);
       if (!r) return [];
-      const options = byLikely(index.byCode.get(code) ?? []), free = waiting(r);
+      const options = byLikely(index.byCode.get(code) ?? [], target?.likely ?? ((o) => o)), free = waiting(r);
       return [<li key={code}>
         <div className="scan-row-head"><h2>{code} <span>{options[0]?.card.name}</span></h2><button type="button" className="icon-btn" aria-label={`Excluir ${code}`} onClick={() => setRows((all) => all.filter((x) => x.code !== code))}><Icon name="close" /></button></div>
         <p className={free ? 'lack' : 'hint'}>{free ? `Escolha a variante${r.read > 1 ? ` de ${plural(free, 'cópia', 'cópias')}` : ''}` : plural(r.read, 'cópia', 'cópias')}</p>
@@ -204,7 +214,7 @@ function Review({ rows, setRows, onBack }: { rows: ScanRow[]; setRows: SetRows; 
         })}</div>
       </li>];
     })}</ul>
-    <details className="more"><summary>Detalhes para todas (condição, preço, local…)</summary>{form.fields(['normal', 'foil'], places)}</details>
+    {!target && <details className="more"><summary>Detalhes para todas (condição, preço, local…)</summary>{form.fields(['normal', 'foil'], places)}</details>}
     <div className="actions sticky-actions"><button type="button" className="btn primary" disabled={!total || saving} onClick={() => void save()}>Adicionar {plural(total, 'carta', 'cartas')}</button>
       {pending > 0 && <span className="hint">{plural(pending, 'carta fica', 'cartas ficam')} aqui até você escolher a variante.</span>}</div>
   </>;

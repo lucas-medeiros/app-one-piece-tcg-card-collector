@@ -4,6 +4,21 @@
 
 - 24/12/2026: na tela Sets, os extra boosters (EB) passaram a aparecer junto dos boosters OP, por data de lançamento.
 
+## Registro de aberturas (25/12/2026)
+
+- **Abrir**, na ficha de um selado, tira a unidade de lá e leva junto o preço pago. Também dá para registrar um produto comprado e aberto na hora.
+- As cartas que saíram são anotadas pelo scanner, por códigos ou tocando na grade do set, e entram na coleção. Dá para parar e continuar outro dia.
+- Resultado: quanto as cartas valem hoje, quanto valiam quando foram anotadas, o que foi pago e quanto o produto valeria fechado.
+- Contagem por raridade, com variantes especiais à parte.
+- **Coleção → Selados → Aberturas** reúne todas, com o resultado somado.
+- Ao excluir, você escolhe se o produto volta aos selados e se as cartas saem da coleção.
+- Aberturas no backup JSON (formato 6) e na sincronização; backups anteriores continuam funcionando.
+
+**Ficou de fora**
+- Dividir o preço do produto entre as cartas: elas entram na coleção sem preço pago.
+- Comparar as raridades que saíram com as chances oficiais.
+- Separar as cartas por booster dentro de um box.
+
 ## Vendas e custo para completar o set (24/12/2026)
 
 **Vendas**

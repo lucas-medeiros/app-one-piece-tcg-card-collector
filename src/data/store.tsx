@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { indexCatalog, type CatalogIndex } from '../domain/catalogIndex';
 import { groupOwned, type Owned } from '../domain/collection';
-import { DEFAULT_SETTINGS, type Binder, type CollectionItem, type Deck, type Match, type PriceHistory, type Sale, type SealedItem, type Settings, type WishlistItem } from '../domain/types';
+import { DEFAULT_SETTINGS, type Binder, type CollectionItem, type Deck, type Match, type Opening, type PriceHistory, type Sale, type SealedItem, type Settings, type WishlistItem } from '../domain/types';
 import { ownedPerCode } from '../domain/deck';
 import { portfolioDay, pricingFor, targetHit, type Pricing } from '../domain/value';
 import { StaticCatalogSource } from './catalogSource';
@@ -28,6 +28,7 @@ export interface AppState {
   decks: Deck[];
   matches: Match[];
   sales: Sale[];
+  openings: Opening[];
   /** Cópias por código, somando as variantes. */
   ownedByCode: ReadonlyMap<string, number>;
   pricing: Pricing;
@@ -83,9 +84,10 @@ export function AppProvider({ children, fallback }: { children: ReactNode; fallb
   const decks = useLiveQuery(repo.decks, []);
   const matches = useLiveQuery(repo.matches, []);
   const sales = useLiveQuery(repo.sales, []);
+  const openings = useLiveQuery(repo.openings, []);
   const manual = useLiveQuery(repo.manual, []);
 
-  const cloud = useCloud(repo, useMemo(() => [items, sealed, wishlist, binders, decks, matches, sales, manual], [items, sealed, wishlist, binders, decks, matches, sales, manual]));
+  const cloud = useCloud(repo, useMemo(() => [items, sealed, wishlist, binders, decks, matches, sales, openings, manual], [items, sealed, wishlist, binders, decks, matches, sales, openings, manual]));
 
   const catalog = stored?.catalog;
   const index = useMemo(() => (catalog ? indexCatalog(catalog) : null), [catalog]);
@@ -97,11 +99,11 @@ export function AppProvider({ children, fallback }: { children: ReactNode; fallb
     [prices, manual, usdBrl, fx, currency],
   );
   const value = useMemo(
-    () => (index && stored && items && settings && sealed && wishlist && binders && decks && matches && sales && pricing ? {
-      index, stored, items, owned, ownedIds: new Set(owned.keys()), settings, sealed, wishlist, binders, decks, matches, sales, pricing, ownedByCode: ownedPerCode(index, owned),
+    () => (index && stored && items && settings && sealed && wishlist && binders && decks && matches && sales && openings && pricing ? {
+      index, stored, items, owned, ownedIds: new Set(owned.keys()), settings, sealed, wishlist, binders, decks, matches, sales, openings, pricing, ownedByCode: ownedPerCode(index, owned),
       hits: new Set(wishlist.filter((w) => targetHit(pricing, w)).map((w) => w.printingId)), sync: { busy, error, run }, cloud,
     } : null),
-    [index, stored, items, owned, settings, sealed, wishlist, binders, decks, matches, sales, pricing, busy, error, run, cloud],
+    [index, stored, items, owned, settings, sealed, wishlist, binders, decks, matches, sales, openings, pricing, busy, error, run, cloud],
   );
   useDailySnapshot(pricing, items, sealed);
 

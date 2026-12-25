@@ -226,11 +226,31 @@ export type Sale = SaleTerms & {
   updatedAt: string;
 } & ({ kind: 'card'; lot: CollectionItem } | { kind: 'sealed'; lot: SealedItem });
 
+/** Uma carta que saiu de uma abertura. `usd` é o preço por cópia quando ela foi anotada. */
+export interface OpenedCard { printingId: string; finish: Finish | null; snapshot: CollectionItem['snapshot']; quantity: number; usd: number | null }
+/** O que muda numa abertura depois de registrada. `pricePaid` é por unidade aberta. */
+export type OpeningTerms = Pick<SealedItem, 'pricePaid' | 'currency' | 'note'> & { date: string };
+export interface Opening extends OpeningTerms {
+  id: string;
+  productId: string;
+  snapshot: SealedItem['snapshot'];
+  quantity: number;
+  /** Reais por dólar no dia do registro. */
+  usdBrl: number | null;
+  /** As cartas anotadas também entram na coleção. */
+  collect: boolean;
+  /** Lote de selados de onde saiu, com a quantidade aberta; null se foi comprado e aberto na hora. */
+  sealed: SealedItem | null;
+  cards: OpenedCard[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 /** Retrato do dia. Guarda as duas moedas com o câmbio daquele dia. */
 export interface PortfolioDay { date: string; brl: number | null; usd: number | null; costBrl: number | null; costUsd: number | null; copies: number }
 
 /** Tudo o que é do usuário e entra no backup. */
-export interface UserData { items: CollectionItem[]; sealed: SealedItem[]; wishlist: WishlistItem[]; binders: Binder[]; decks: Deck[]; matches: Match[]; sales: Sale[]; manual: ManualPrice[]; days: PortfolioDay[] }
+export interface UserData { items: CollectionItem[]; sealed: SealedItem[]; wishlist: WishlistItem[]; binders: Binder[]; decks: Deck[]; matches: Match[]; sales: Sale[]; openings: Opening[]; manual: ManualPrice[]; days: PortfolioDay[] }
 
 export interface Settings {
   theme: 'auto' | 'light' | 'dark';

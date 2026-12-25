@@ -12,7 +12,7 @@ import { Sheet } from '../ui/Sheet';
 type Pending = { kind: 'csv'; result: CsvImport } | ({ kind: 'json' } & ParsedBackup);
 
 export function SettingsPage() {
-  const { settings, stored, items, sealed, wishlist, binders, decks, matches, sales, index, sync, cloud } = useApp();
+  const { settings, stored, items, sealed, wishlist, binders, decks, matches, sales, openings, index, sync, cloud } = useApp();
   const [rate, setRate] = useState(settings.usdBrl ? String(settings.usdBrl).replace('.', ',') : '');
   const [pending, setPending] = useState<Pending | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +22,7 @@ export function SettingsPage() {
 
   const stamp = new Date().toISOString().slice(0, 10);
   const { manifest } = stored;
-  const hasData = [items, sealed, wishlist, binders, decks, matches, sales].some((l) => l.length > 0);
+  const hasData = [items, sealed, wishlist, binders, decks, matches, sales, openings].some((l) => l.length > 0);
   const badRate = rate.trim() !== '' && !parseDecimal(rate);
 
   const exportJson = async () => {
@@ -54,7 +54,7 @@ export function SettingsPage() {
           <button type="button" className="btn" onClick={() => file.current?.click()}>Importar arquivo</button>
           <input ref={file} hidden type="file" accept=".csv,.json,text/csv,application/json" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void read(f); }} />
         </div>
-        <p className="hint">O backup leva tudo: cartas, selados, desejos, pastas, decks, partidas, vendas, preços informados e registro diário. O CSV leva só as cartas.</p>
+        <p className="hint">O backup leva tudo: cartas, selados, desejos, pastas, decks, partidas, vendas, aberturas, preços informados e registro diário. O CSV leva só as cartas.</p>
         {error && <p className="error" role="alert">{error}</p>}
       </section>
 
@@ -91,7 +91,7 @@ function ImportSheet({ pending, onClose }: { pending: Pending; onClose: () => vo
   const [mode, setMode] = useState<'merge' | 'replace'>('merge');
   const data = pending.kind === 'json' ? pending.data : { items: pending.result.items };
   const { items } = data;
-  const extras = pending.kind === 'json' ? [[pending.data.sealed, 'selado', 'selados'], [pending.data.wishlist, 'desejo', 'desejos'], [pending.data.binders, 'pasta', 'pastas'], [pending.data.decks, 'deck', 'decks'], [pending.data.matches, 'partida', 'partidas'], [pending.data.sales, 'venda', 'vendas']] as const : [];
+  const extras = pending.kind === 'json' ? [[pending.data.sealed, 'selado', 'selados'], [pending.data.wishlist, 'desejo', 'desejos'], [pending.data.binders, 'pasta', 'pastas'], [pending.data.decks, 'deck', 'decks'], [pending.data.matches, 'partida', 'partidas'], [pending.data.sales, 'venda', 'vendas'], [pending.data.openings, 'abertura', 'aberturas']] as const : [];
   const kept = extras.flatMap(([l, , many]) => (l ? [] : [many]));
   const listed = extras.flatMap(([l, one, many]) => (l?.length ? [plural(l.length, one, many)] : []));
   const empty = !items.length && !listed.length;
@@ -112,7 +112,7 @@ function ImportSheet({ pending, onClose }: { pending: Pending; onClose: () => vo
       {kept.length > 0 && <p className="hint">Este backup é de uma versão anterior do app, que ainda não tinha tudo. Ficam como estão neste aparelho: {kept.join(', ')}.</p>}
       {current.length > 0 && <>
         <Segmented label="Como importar" value={mode} options={[['merge', 'Juntar'], ['replace', 'Substituir tudo']]} onChange={setMode} />
-        <p className="hint">{mode === 'merge' ? `${plural(items.length - updates, 'lote novo', 'lotes novos')} e ${plural(updates, 'já existente, que será atualizado', 'já existentes, que serão atualizados')}. O resto da coleção fica como está.` : `Sua coleção atual, com ${plural(current.length, 'lote', 'lotes')}, será apagada e trocada pelo arquivo.${pending.kind === 'json' && pending.data.sealed ? ` Selados, desejos, pastas${pending.data.decks ? ', decks' : ''}${pending.data.matches ? ', partidas' : ''}${pending.data.sales ? ', vendas' : ''} e registro diário também.` : ''}`}</p>
+        <p className="hint">{mode === 'merge' ? `${plural(items.length - updates, 'lote novo', 'lotes novos')} e ${plural(updates, 'já existente, que será atualizado', 'já existentes, que serão atualizados')}. O resto da coleção fica como está.` : `Sua coleção atual, com ${plural(current.length, 'lote', 'lotes')}, será apagada e trocada pelo arquivo.${pending.kind === 'json' && pending.data.sealed ? ` Selados, desejos, pastas${pending.data.decks ? ', decks' : ''}${pending.data.matches ? ', partidas' : ''}${pending.data.sales ? ', vendas' : ''}${pending.data.openings ? ', aberturas' : ''} e registro diário também.` : ''}`}</p>
       </>}
       {cloud.link && <p className="hint">A sincronização está ligada: {mode === 'replace' ? 'a troca, com as exclusões, também vale' : 'o que entrar aqui também vai'} para os outros aparelhos.</p>}
       {pending.kind === 'csv' && pending.result.errors.length > 0 && <div className="notice"><p className="error">{plural(pending.result.errors.length, 'linha não pode', 'linhas não podem')} ser importadas:</p><ul>{pending.result.errors.slice(0, 50).map((e) => <li key={e.line}>Linha {e.line}: {e.reason}</li>)}</ul></div>}
