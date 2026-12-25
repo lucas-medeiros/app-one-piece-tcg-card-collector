@@ -1,5 +1,5 @@
 import type { Entry } from './catalogIndex';
-import type { Finish, OpenedCard, Opening } from './types';
+import type { CollectionItem, Finish, OpenedCard, Opening } from './types';
 import { convert, quote, type Pricing } from './value';
 import { snapshotOf } from './collection';
 
@@ -18,11 +18,11 @@ export const dayPrice = (p: Pricing, id: string, finish: Finish | null) => quote
  */
 export function changeCards(cards: OpenedCard[], { entry, finish, quantity }: PulledCard, usd: number | null): OpenedCard[] {
   const id = entry.printing.id, at = cards.findIndex((c) => c.printingId === id && c.finish === finish);
-  if (at < 0) return quantity > 0 ? [...cards, { printingId: id, finish, snapshot: snapshotOf(entry), quantity, usd }] : cards;
+  if (at < 0) return quantity > 0 ? [...cards, { printingId: id, finish, snapshot: snapshotOf(entry), quantity, usd, split: null }] : cards;
   const old = cards[at]!, total = old.quantity + quantity;
   if (total <= 0) return cards.toSpliced(at, 1);
   const mean = quantity > 0 && usd !== null && old.usd !== null ? (old.usd * old.quantity + usd * quantity) / total : old.usd ?? (quantity > 0 ? usd : null);
-  return cards.with(at, { ...old, quantity: total, usd: mean });
+  return cards.with(at, { ...old, quantity: total, usd: mean, split: old.split && { ...old.split, quantity: Math.min(old.split.quantity, total) } });
 }
 
 export interface OpeningResult {
@@ -86,6 +86,33 @@ export function pullCounts(o: Pick<Opening, 'cards'>, byId: ReadonlyMap<string, 
   const rank = (n: string) => { const i = names.indexOf(n); return i < 0 ? names.length : i; };
   return [...count].sort(([a], [b]) => rank(a) - rank(b));
 }
+
+/**
+ * Divide o que foi pago entre as cartas, em proporção ao preço de quando foram anotadas: um valor por cópia para cada linha, na moeda da abertura.
+ * Carta sem preço fica sem parte (null). O que sobra do arredondamento vai para a carta única mais valiosa, para a soma bater.
+ * null quando não há preço pago ou nenhuma carta tem valor.
+ */
+export function splitCost(o: Pick<Opening, 'cards' | 'pricePaid' | 'quantity'>): (number | null)[] | null {
+  const weight = o.cards.reduce((n, c) => n + (c.usd ?? 0) * c.quantity, 0);
+  if (o.pricePaid === null || weight <= 0) return null;
+  const total = Math.round(o.pricePaid * o.quantity * 100);
+  const cents = o.cards.map((c) => (c.usd === null ? null : Math.round((total * c.usd) / weight)));
+  const rest = total - o.cards.reduce((n, c, i) => n + (cents[i] ?? 0) * c.quantity, 0);
+  const single = o.cards.reduce((best, c, i) => (c.quantity === 1 && c.usd !== null && (best < 0 || c.usd > o.cards[best]!.usd!) ? i : best), -1);
+  if (single >= 0) cents[single] = Math.max(0, cents[single]! + rest);
+  return cents.map((c) => (c === null ? null : c / 100));
+}
+
+/** `stale`: cartas ou preço mudaram depois da divisão. */
+export function splitState(o: Pick<Opening, 'cards' | 'pricePaid' | 'quantity'>): 'none' | 'done' | 'stale' {
+  if (!o.cards.some((c) => c.split)) return 'none';
+  const plan = splitCost(o);
+  return o.cards.every((c, i) => (plan?.[i] ?? null) === null ? !c.split : c.split?.quantity === c.quantity && c.split.paid === plan![i]) ? 'done' : 'stale';
+}
+
+/** O lote como era antes de receber a parte dele. Se a pessoa mudou o preço pago à mão, o preço dela fica. */
+export const withoutSplit = (i: CollectionItem, split: OpenedCard['split'], o: Pick<Opening, 'currency' | 'date'>): CollectionItem =>
+  split?.lots.includes(i.id) && i.pricePaid === split.paid ? { ...i, pricePaid: null, currency: 'BRL', acquiredAt: i.acquiredAt === o.date ? null : i.acquiredAt } : i;
 
 /** Num código com várias impressões, a do set do produto aberto é a mais provável. */
 export const fromSet = (options: Entry[], setId: string | null) => { const own = options.filter((e) => e.set.id === setId); return own.length ? own : options; };

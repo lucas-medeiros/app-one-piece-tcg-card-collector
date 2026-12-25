@@ -1,6 +1,6 @@
 # Arquitetura
 
-Atualizado com o registro de aberturas (25/12/2026).
+Atualizado com a divisão do preço do box entre as cartas (25/12/2026).
 
 ## Visão geral
 
@@ -32,7 +32,7 @@ flowchart LR
     VAL -->|"preços"| SETC["domain/completion.ts<br/>(custo do que falta no set)"] --> UI
     DB1 --> SETC
     DB2 --> SETC
-    DB2 <-->|"abrir selado, anotar cartas"| OPEN["domain/openings.ts<br/>(custo x cartas que saíram)"] --> UI
+    DB2 <-->|"abrir selado, anotar cartas"| OPEN["domain/openings.ts<br/>(custo x cartas que saíram,<br/>divisão do preço)"] --> UI
     VAL -->|"preços"| OPEN
     SCAN -->|"fila da abertura"| OPEN
     DB2 --> MATCH["domain/matches.ts<br/>(taxa de vitória)"] --> UI
@@ -125,6 +125,8 @@ A fila do scanner, o zoom e a troca em andamento (`Trade`: cartas e dinheiro de 
 - **Lucro da coleção e de vendas ficam separados.** Um muda com o mercado; o outro já aconteceu.
 - **Desfazer venda não apaga mudanças.** As cópias somam no lote de origem se ele continua igual; se mudou, voltam como lote à parte.
 - **Abertura é gravada aos poucos.** Cada carta anotada vai para o banco na hora, junto com a coleção e na mesma transação. Um box pode ser aberto em vários dias.
+- **Dividir o preço é um passo à parte, não automático.** Refazer a conta a cada carta anotada mexeria em dezenas de lotes por toque. A divisão usa o preço do dia em que a carta foi anotada, para não mudar com o mercado, e deixa de fora as sem preço. `CostSplit` guarda o valor e os lotes que o receberam: é o que permite desfazer, refazer e não tocar em preço corrigido à mão.
+- **O custo existe em um lugar só.** Se o produto volta aos selados, a parte sai das cartas.
 - **Tirar carta da abertura só mexe em lote sem detalhes.** Se a cópia já ganhou condição, preço ou local, ela fica na coleção, e o app avisa.
 - **Scanner e cadastro em lote servem à abertura** com `?abertura=<id>` no endereço. A fila do scanner é separada por abertura.
 - **Custo do set básico usa a variante mais barata dentro do set**, a mesma regra do progresso. Impressões de outros sets não contam.
@@ -162,7 +164,7 @@ A fila do scanner, o zoom e a troca em andamento (`Trade`: cartas e dinheiro de 
 - Catálogo e preços só da versão em inglês, sem preço por condição.
 - Custos em dólar são convertidos pelo câmbio de hoje, não pelo da compra. Em vendas, pelo do dia do registro.
 - Cartas dadas em troca não entram no lucro de vendas.
-- Cartas de uma abertura entram sem preço pago. O resultado da abertura aparece na página dela, não no lucro da aba Valor nem no de vendas.
+- Cartas de uma abertura entram sem preço pago até a pessoa dividir o preço. Venda feita antes da divisão continua sem custo.
 - O valor de uma abertura considera todas as cartas anotadas, mesmo as que já foram vendidas ou trocadas.
 - A mesma abertura alterada em dois aparelhos sem internet não junta as cartas: vale a versão mais recente.
 - O custo do set é soma de preços de mercado, sem frete, impostos nem diferença entre lojas.

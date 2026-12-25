@@ -7,6 +7,8 @@ import { dateTime, plural } from './labels';
 import { Sheet } from './Sheet';
 
 const NEW_REPO = 'https://github.com/new?name=conves-dados&visibility=private';
+/** O dono do site é, no uso normal, o dono do repositório de dados: em `ana.github.io`, sugere `ana/conves-dados`. */
+const SUGGESTED = /^([a-z0-9-]+)\.github\.io$/.exec(location.hostname)?.[1];
 const NEW_TOKEN = 'https://github.com/settings/personal-access-tokens/new?name=Conv%C3%A9s&description=Sincronizar+a+cole%C3%A7%C3%A3o&expires_in=366&contents=write';
 
 export function CloudPanel() {
@@ -34,7 +36,7 @@ export function CloudPanel() {
 
 function ConnectSheet({ current, onClose }: { current: string; onClose: () => void }) {
   const { items, decks } = useApp();
-  const [name, setName] = useState(current);
+  const [name, setName] = useState(current || (SUGGESTED ? `${SUGGESTED}/conves-dados` : ''));
   const [token, setToken] = useState('');
   const [found, setFound] = useState<{ copies: number; decks: number } | null>(null);
   const [busy, setBusy] = useState(false);

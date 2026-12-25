@@ -2,11 +2,12 @@ import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { imageUrl, type Entry } from '../domain/catalogIndex';
 import { applyFilters, NO_FILTERS } from '../domain/filters';
-import { copiesIn, openingResult, openingsByDate, pullCounts, summarizeOpenings, type PulledCard } from '../domain/openings';
-import type { Finish, OpenedCard, Opening, SealedProduct } from '../domain/types';
+import { copiesIn, openingResult, openingsByDate, pullCounts, splitCost, splitState, summarizeOpenings, type PulledCard } from '../domain/openings';
+import type { Currency, Finish, OpenedCard, Opening, SealedProduct } from '../domain/types';
 import { quote } from '../domain/value';
-import { useApp } from '../data/store';
-import { Arrow, Empty, Segmented } from '../ui/bits';
+import { formatMoney } from '../domain/money';
+import { repo, useApp } from '../data/store';
+import { Arrow, Empty, Segmented, toast } from '../ui/bits';
 import { CardImage } from '../ui/CardGrid';
 import { Icon } from '../ui/Icon';
 import { date, plural, RARITIES, VARIANT } from '../ui/labels';
@@ -89,12 +90,13 @@ function OpeningView({ opening: o }: { opening: Opening }) {
         <ul className="pulls" aria-label="Cartas por raridade">{counts.map(([name, n]) => <li key={name}>{name} <b>{n}</b></li>)}</ul>
         {r.unpriced > 0 && <p className="hint">{plural(r.unpriced, 'carta sem preço fora', 'cartas sem preço fora')} da soma.</p>}
         <p className="hint">{stored.prices.source}, {date(stored.prices.updatedAt)}.{!o.collect && ' Estas cartas não foram postas na coleção.'}</p>
+        {o.collect && r.cost !== null && r.cost > 0 && <Split opening={o} />}
       </section>}
       <section className="block"><h2>{r.copies ? plural(r.copies, 'carta', 'cartas') : 'O que saiu?'}</h2>
         <div className="actions"><Link className="btn primary" to={`/scanner${query}`}><Icon name="scan" />Escanear</Link><button type="button" className="btn" onClick={() => setPicking(true)}><Icon name="plus" />Escolher</button><Link className="btn" to={`/lote${query}`}>Digitar códigos</Link></div>
         {!r.copies ? <p className="hint">Anote todas as cartas ou só as que importam. Dá para continuar depois: tudo fica salvo aqui.{o.collect && ' Cada carta anotada também entra na coleção.'}</p> : <>
           <Segmented label="Ordem" value={order} options={[['value', 'Mais valiosas'], ['code', 'Por código']]} onChange={setOrder} />
-          <ul>{rows.slice(0, limit).map(({ card, unit }) => <Pulled key={`${card.printingId}|${card.finish}`} card={card} unit={unit} change={change} />)}</ul>
+          <ul>{rows.slice(0, limit).map(({ card, unit }) => <Pulled key={`${card.printingId}|${card.finish}`} card={card} currency={o.currency} unit={unit} change={change} />)}</ul>
           {rows.length > limit && <button type="button" className="btn" onClick={() => setLimit(limit + PAGE)}>Mostrar mais {Math.min(PAGE, rows.length - limit)}</button>}</>}
       </section>
       {picking && <PullPicker opening={o} change={change} onClose={() => setPicking(false)} />}
@@ -103,9 +105,28 @@ function OpeningView({ opening: o }: { opening: Opening }) {
   );
 }
 
+/** Passa o que foi pago para as cartas, para que a coleção e as vendas saibam quanto cada uma custou. */
+function Split({ opening: o }: { opening: Opening }) {
+  const [busy, setBusy] = useState(false);
+  const state = splitState(o), possible = splitCost(o) !== null, unpriced = o.cards.reduce((n, c) => n + (c.usd === null ? c.quantity : 0), 0);
+  const run = async (work: () => Promise<string>) => { if (busy) return; setBusy(true); try { toast(await work()); } finally { setBusy(false); } };
+  const split = () => run(async () => {
+    const missing = await repo.splitOpening(o.id);
+    return missing ? `Preço dividido. ${plural(missing, 'cópia já saiu da coleção ou tem preço próprio', 'cópias já saíram da coleção ou têm preço próprio')}.` : 'Preço dividido entre as cartas';
+  });
+  const undo = () => run(async () => { await repo.unsplitOpening(o.id); return 'Divisão desfeita'; });
+  return <div className="split">
+    {state === 'done' ? <p><b>Preço dividido entre as cartas.</b> <button type="button" className="link" disabled={busy} onClick={() => void undo()}>Desfazer divisão</button></p>
+      : state === 'stale' ? <><p>As cartas ou o preço mudaram desde a divisão.</p><div className="actions">{possible && <button type="button" className="btn" disabled={busy} onClick={() => void split()}><Icon name="split" />Refazer divisão</button>}<button type="button" className="btn" disabled={busy} onClick={() => void undo()}>Desfazer divisão</button></div></>
+      : possible && <><button type="button" className="btn" disabled={busy} onClick={() => void split()}><Icon name="split" />Dividir o preço entre as cartas</button>
+        <p className="hint">Cada carta guarda como preço pago uma parte do que você pagou, conforme o valor dela. Assim, vender uma mostra lucro. Divida depois de anotar tudo: só as anotadas recebem.</p></>}
+    {possible && state !== 'stale' && unpriced > 0 && <p className="hint">{plural(unpriced, 'carta sem preço não recebe', 'cartas sem preço não recebem')} nenhuma parte.</p>}
+  </div>;
+}
+
 type Change = (rows: PulledCard[]) => Promise<void>;
 
-function Pulled({ card: c, unit, change }: { card: OpenedCard; unit: number | null; change: Change }) {
+function Pulled({ card: c, currency, unit, change }: { card: OpenedCard; currency: Currency; unit: number | null; change: Change }) {
   const { index } = useApp();
   const m = useMoney();
   const { open } = useCardParam();
@@ -115,7 +136,7 @@ function Pulled({ card: c, unit, change }: { card: OpenedCard; unit: number | nu
   return (
     <li className="trade-line">
       <button type="button" className="row-art" aria-label={`Abrir ${name}`} onClick={() => open(c.printingId)}><CardImage src={e ? imageUrl(index.catalog, e.printing, 'small') : null} name="" code="" /></button>
-      <div className="row-text"><b>{name}</b><small>{e ? [e.printing.rarity, variantOf(e), unit !== null && c.quantity > 1 && `${m.format(unit)} cada`].filter(Boolean).join(' · ') : 'Fora do catálogo'}</small>
+      <div className="row-text"><b>{name}</b><small>{e ? [e.printing.rarity, variantOf(e), unit !== null && c.quantity > 1 && `${m.format(unit)} cada`].filter(Boolean).join(' · ') : 'Fora do catálogo'}</small>{c.split && <small>custo {formatMoney(c.split.paid, currency)}{c.quantity > 1 && ' cada'}</small>}
         {e && e.printing.finishes.length > 1 && <select aria-label={`Acabamento de ${name}`} value={c.finish ?? 'normal'} onChange={(ev) => move(e, ev.target.value as Finish)}><option value="normal">Normal</option><option value="foil">Foil</option></select>}</div>
       <div className="trade-qty"><b>{unit === null ? 'Sem preço' : m.format(unit * c.quantity)}</b>
         {e ? <div className="stepper"><button type="button" aria-label={`Tirar uma ${name}`} onClick={() => void change([{ entry: e, finish: c.finish, quantity: -1 }])}><Icon name="minus" /></button><output aria-label={`${c.quantity} nesta abertura`}>{c.quantity}</output><button type="button" aria-label={`Mais uma ${name}`} onClick={() => void change([{ entry: e, finish: c.finish, quantity: 1 }])}><Icon name="plus" /></button></div> : <small>{c.quantity}x</small>}</div>

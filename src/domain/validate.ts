@@ -1,6 +1,6 @@
 import {
   CONDITIONS, CURRENCIES, DEFAULT_SETTINGS, GRADERS, LANGUAGES, RESULTS,
-  type Binder, type Catalog, type CollectionItem, type Deck, type FxRate, type ManualPrice, type Manifest, type Match, type OpenedCard, type Opening, type PortfolioDay, type PriceFile, type PriceHistory, type Sale, type SealedItem, type Settings, type WishlistItem,
+  type Binder, type Catalog, type CollectionItem, type Deck, type FxRate, type ManualPrice, type CostSplit, type Manifest, type Match, type OpenedCard, type Opening, type PortfolioDay, type PriceFile, type PriceHistory, type Sale, type SealedItem, type Settings, type WishlistItem,
 } from './types';
 
 type Obj = Record<string, unknown>;
@@ -126,11 +126,18 @@ export function parseSale(v: unknown): Sale | string {
   return 'tipo de venda inválido';
 }
 
+/** Ausente em backups anteriores à divisão do preço. */
+function parseSplit(v: unknown): CostSplit | null | undefined {
+  if (v === null || v === undefined) return null;
+  return isObj(v) && amount(v.paid) && isQuantity(v.quantity) && Array.isArray(v.lots) && v.lots.every((x) => str(x)) ? { paid: v.paid, quantity: v.quantity, lots: v.lots as string[] } : undefined;
+}
+
 function parseOpenedCard(v: unknown): OpenedCard | null {
   if (!isObj(v) || !str(v.printingId) || !isObj(v.snapshot) || !str(v.snapshot.code) || !str(v.snapshot.name)) return null;
   if (!isQuantity(v.quantity) || !amountOrNull(v.usd) || (v.finish !== null && v.finish !== 'normal' && v.finish !== 'foil')) return null;
-  const s = v.snapshot;
-  return { printingId: str(v.printingId), finish: v.finish, snapshot: { code: str(s.code), name: str(s.name), label: str(s.label), setCode: str(s.setCode) }, quantity: v.quantity, usd: v.usd };
+  const s = v.snapshot, split = parseSplit(v.split);
+  if (split === undefined) return null;
+  return { printingId: str(v.printingId), finish: v.finish, snapshot: { code: str(s.code), name: str(s.name), label: str(s.label), setCode: str(s.setCode) }, quantity: v.quantity, usd: v.usd, split };
 }
 
 export function parseOpening(v: unknown): Opening | string {

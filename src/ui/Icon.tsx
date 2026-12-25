@@ -16,6 +16,7 @@ const PATHS = {
   trophy: 'M8 4h8v6a4 4 0 0 1-8 0V4Zm0 2H4v1a4 4 0 0 0 4 4m8-5h4v1a4 4 0 0 1-4 4m-4 3v4m-4 2h8',
   tag: 'M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9Zm5-4h.01',
   box: 'M4 9h16v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V9Zm0 0 2.500-5h11L20 9M12 4v5m-2 4h4',
+  split: 'M12 21v-7M12 14 5 7M12 14l7-7M5 12V7h5M19 12V7h-5',
 } as const;
 
 export function Icon({ name }: { name: keyof typeof PATHS }) {

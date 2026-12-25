@@ -4,6 +4,19 @@
 
 - 24/12/2026: na tela Sets, os extra boosters (EB) passaram a aparecer junto dos boosters OP, por data de lançamento.
 
+## Preço do box dividido entre as cartas (25/12/2026)
+
+- Na página da abertura, **Dividir o preço entre as cartas** grava em cada uma, como preço pago, uma parte do que foi pago, em proporção ao valor de quando foi anotada. A soma bate com o total, em centavos.
+- Com isso, a venda de uma carta aberta mostra lucro, e a aba Valor conta o custo do box.
+- Se cartas ou preço mudarem depois, o app avisa e oferece refazer. Dá para desfazer.
+- Preço, condição e local que você preencheu são mantidos.
+- Backup JSON no formato 7; os anteriores continuam funcionando.
+- Sincronização: o app já sugere o nome do repositório de dados.
+
+**Ficou de fora**
+- Passar o custo para vendas feitas antes da divisão.
+- Escolher à mão quanto cada carta recebe: para isso, edite o preço pago no lote.
+
 ## Registro de aberturas (25/12/2026)
 
 - **Abrir**, na ficha de um selado, tira a unidade de lá e leva junto o preço pago. Também dá para registrar um produto comprado e aberto na hora.
@@ -15,7 +28,7 @@
 - Aberturas no backup JSON (formato 6) e na sincronização; backups anteriores continuam funcionando.
 
 **Ficou de fora**
-- Dividir o preço do produto entre as cartas: elas entram na coleção sem preço pago.
+- Dividir o preço do produto entre as cartas (entregue em seguida).
 - Comparar as raridades que saíram com as chances oficiais.
 - Separar as cartas por booster dentro de um box.
 

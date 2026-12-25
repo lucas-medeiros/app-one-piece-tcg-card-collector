@@ -227,7 +227,9 @@ export type Sale = SaleTerms & {
 } & ({ kind: 'card'; lot: CollectionItem } | { kind: 'sealed'; lot: SealedItem });
 
 /** Uma carta que saiu de uma abertura. `usd` é o preço por cópia quando ela foi anotada. */
-export interface OpenedCard { printingId: string; finish: Finish | null; snapshot: CollectionItem['snapshot']; quantity: number; usd: number | null }
+export interface OpenedCard { printingId: string; finish: Finish | null; snapshot: CollectionItem['snapshot']; quantity: number; usd: number | null; split: CostSplit | null }
+/** Parte do preço do produto que coube a cada cópia, e os lotes da coleção que a receberam como preço pago. */
+export interface CostSplit { paid: number; quantity: number; lots: string[] }
 /** O que muda numa abertura depois de registrada. `pricePaid` é por unidade aberta. */
 export type OpeningTerms = Pick<SealedItem, 'pricePaid' | 'currency' | 'note'> & { date: string };
 export interface Opening extends OpeningTerms {

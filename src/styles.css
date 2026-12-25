@@ -261,3 +261,4 @@ div.row { cursor: default; } .match[data-result='win'] .row-value b { color: var
 .pick-lot { border: 0; padding: 0; margin: 0; display: grid; gap: 4px; } .pick-lot legend { font-size: .86rem; font-weight: 600; margin-bottom: 4px; } .sale-result { font-variant-numeric: tabular-nums; }
 .pulls { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: .92rem; color: var(--soft); } .pulls b { color: var(--ink); font-variant-numeric: tabular-nums; } .crumbs .push { margin-left: auto; } .remove-opening { display: grid; gap: 8px; }
 .new-opening { margin-top: 20px; }
+.split { display: grid; gap: 8px; justify-items: start; margin-top: 6px; }

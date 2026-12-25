@@ -61,7 +61,7 @@ describe('backup JSON', () => {
     decks: [newDeck('Deck fictício', 'extra', { leader: { code: 'OP91-001', name: 'Capitã Fictícia' }, cards: [{ code: 'OP91-002', name: 'Marujo.F.Ictício', quantity: 4 }] }, NOW, 'd1')],
     matches: [{ id: 'm1', deckId: 'd1', deck: { name: 'Deck fictício', leader: { code: 'OP91-001', name: 'Capitã Fictícia' } }, opponent: null, result: 'win', first: true, date: '2099-01-01', note: 'final', createdAt: NOW }],
     sales: [{ id: 'v1', kind: 'card', lot: { ...items[0]!, quantity: 1 }, price: 20, currency: 'BRL', fees: 2.5, date: '2099-01-02', note: '', usdBrl: 5, createdAt: NOW, updatedAt: NOW }],
-    openings: [{ id: 'o1', productId: 'x:301', snapshot: { name: 'Caixa', setCode: 'OP91' }, quantity: 1, pricePaid: 90, currency: 'BRL', date: '2099-01-02', note: '', usdBrl: 5, collect: true, sealed: null, cards: [{ printingId: 'x:101', finish: null, snapshot: { code: 'OP91-001', name: 'Capitã Fictícia', label: '', setCode: 'OP91' }, quantity: 3, usd: 1.5 }], createdAt: NOW, updatedAt: NOW }],
+    openings: [{ id: 'o1', productId: 'x:301', snapshot: { name: 'Caixa', setCode: 'OP91' }, quantity: 1, pricePaid: 90, currency: 'BRL', date: '2099-01-02', note: '', usdBrl: 5, collect: true, sealed: null, cards: [{ printingId: 'x:101', finish: null, snapshot: { code: 'OP91-001', name: 'Capitã Fictícia', label: '', setCode: 'OP91' }, quantity: 3, usd: 1.5, split: { paid: 30, quantity: 3, lots: ['a'] } }], createdAt: NOW, updatedAt: NOW }],
     manual: [{ id: 'x:101', brl: 30, updatedAt: NOW }],
     days: [{ date: '2099-02-28', brl: 100, usd: 20, costBrl: 50, costUsd: 10, copies: 3 }],
   };
@@ -72,6 +72,10 @@ describe('backup JSON', () => {
   it('lê backup da Fase 1 sem inventar listas vazias', () => {
     const old = JSON.stringify({ app: 'conves', format: 1, exportedAt: NOW, settings, items: items.map((i) => ({ ...i, valueBrl: undefined })) });
     expect(parseBackup(old).data).toEqual({ items: items.map((i) => ({ ...i, valueBrl: null })) });
+  });
+  it('lê abertura do formato 6, sem divisão de preço', () => {
+    const openings = data.openings.map((o) => ({ ...o, cards: o.cards.map((c) => ({ ...c, split: undefined })) }));
+    expect(parseBackup(JSON.stringify({ ...createBackup(data, settings, NOW), format: 6, openings })).data.openings![0]!.cards[0]!.split).toBeNull();
   });
   it('lê backup do formato 5 sem mexer nas aberturas', () => {
     const { openings: _, ...before } = data;
@@ -100,7 +104,7 @@ describe('backup JSON', () => {
   it('recusa arquivos inválidos, de outro app ou de versão futura', () => {
     expect(() => parseBackup('{')).toThrow(/JSON/);
     expect(() => parseBackup('{"app":"outro"}')).toThrow(/não é um backup/);
-    expect(() => parseBackup(json.replace('"format":6', '"format":7'))).toThrow(/mais nova/);
+    expect(() => parseBackup(json.replace('"format":7', '"format":8'))).toThrow(/mais nova/);
   });
   it('recusa o arquivo inteiro quando um item está corrompido ou repetido', () => {
     expect(() => parseBackup(json.replace('"quantity":2', '"quantity":-2'))).toThrow(/Item 1.*quantidade/);

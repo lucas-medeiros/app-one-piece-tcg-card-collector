@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { CollectionDb } from '../data/db';
 import { CollectionRepo } from '../data/collectionRepo';
 import { indexCatalog } from '../domain/catalogIndex';
-import { changeCards, copiesIn, dayPrice, fromSet, openingResult, openingsByDate, pullCounts, summarizeOpenings } from '../domain/openings';
+import { changeCards, copiesIn, dayPrice, fromSet, openingResult, openingsByDate, pullCounts, splitCost, splitState, summarizeOpenings } from '../domain/openings';
 import type { Finish, OpenedCard, Opening, OpeningTerms, SealedItem } from '../domain/types';
 import { pricingFor } from '../domain/value';
 import { sampleCatalog, samplePrices } from './sample';
@@ -140,5 +140,105 @@ describe('gravação', () => {
     expect([await total('x:101'), await db.sealed.count()]).toEqual([1, 0]);
     expect(await repo.removeOpening(b.id, { cards: true, sealed: true })).toBe(0);
     expect([await total('x:102'), (await db.sealed.get('s'))!.quantity, await db.openings.count()]).toEqual([0, 1, 0]);
+  });
+
+  const lots = async () => (await repo.all()).map((i) => [i.snapshot.code, i.quantity, i.pricePaid, i.condition]).sort();
+  const get = async (id: string) => (await repo.openings()).find((o) => o.id === id)!;
+  describe('divisão do preço', () => {
+    it('cada carta recebe a parte dela, e o que já havia na coleção não muda', async () => {
+      const o = await start('s');
+      await repo.quickAdd(entry('x:101'), 5);
+      await repo.changeOpening(o.id, [card('x:101', 2, null, 1), card('x:102', 1, null, 8), card('x:104', 1, null, null)]);
+      expect(await repo.splitOpening(o.id)).toBe(0);
+      expect(await lots()).toEqual([['OP91-001', 1, 80, 'NM'], ['OP91-001', 2, 10, 'NM'], ['OP91-001', 5, null, 'NM'], ['OP91-003', 1, null, 'NM']]);
+      expect([splitState(await get(o.id)), (await repo.all()).find((i) => i.pricePaid === 80)!.acquiredAt]).toEqual(['done', '2099-03-02']);
+      const s = await repo.sell('card', (await repo.all()).find((i) => i.pricePaid === 80)!.id, 1, { price: 100, currency: 'BRL', fees: 0, date: '2099-04-01', note: '' }, 5);
+      expect(s.lot.pricePaid).toBe(80);
+    });
+    it('desfazer devolve a coleção como estava', async () => {
+      const o = await start(null);
+      await repo.quickAdd(entry('x:101'), 5);
+      await repo.changeOpening(o.id, [card('x:101', 2), card('x:103', 1, 'foil')]);
+      await repo.splitOpening(o.id);
+      await repo.unsplitOpening(o.id);
+      expect(await lots()).toEqual([['OP91-001', 7, null, 'NM'], ['OP91-002', 1, null, 'NM']]);
+      expect([splitState(await get(o.id)), await db.items.count()]).toEqual(['none', 2]);
+    });
+    it('carta nova ou preço corrigido pedem para refazer, e refazer não duplica', async () => {
+      const o = await start(null);
+      await repo.changeOpening(o.id, [card('x:101', 1), card('x:102', 1)]);
+      await repo.splitOpening(o.id);
+      await repo.changeOpening(o.id, [card('x:101', 2)]);
+      expect(splitState(await get(o.id))).toBe('stale');
+      await repo.splitOpening(o.id);
+      expect(await lots()).toEqual([['OP91-001', 1, 25, 'NM'], ['OP91-001', 3, 25, 'NM']]);
+      await repo.editOpening(o.id, { ...terms, pricePaid: 200 });
+      expect(splitState(await get(o.id))).toBe('stale');
+      await repo.splitOpening(o.id);
+      expect([(await lots()).map((l) => l[2]), splitState(await get(o.id))]).toEqual([[50, 50], 'done']);
+    });
+    it('mantém detalhes e preço que a pessoa pôs, e avisa o que não achou', async () => {
+      const o = await start(null);
+      await repo.changeOpening(o.id, [card('x:101', 1), card('x:102', 1), card('x:103', 2)]);
+      const at = async (id: string) => (await repo.all()).find((i) => i.printingId === id)!;
+      await db.items.update((await at('x:101')).id, { condition: 'LP' });
+      await db.items.update((await at('x:102')).id, { pricePaid: 7 });
+      await repo.sell('card', (await at('x:103')).id, 1, { price: 1, currency: 'BRL', fees: 0, date: '2099-04-01', note: '' }, 5);
+      expect(await repo.splitOpening(o.id)).toBe(2);
+      expect(await lots()).toEqual([['OP91-001', 1, 25, 'LP'], ['OP91-001', 1, 7, 'NM'], ['OP91-002', 1, 25, 'NM']]);
+      await db.items.update((await at('x:103')).id, { pricePaid: 3 });
+      await repo.unsplitOpening(o.id);
+      expect((await lots()).map((l) => [l[2], l[3]])).toEqual([[null, 'LP'], [7, 'NM'], [3, 'NM']]);
+    });
+    it('não põe custo em lote detalhado que é de antes da abertura', async () => {
+      await repo.add(entry('x:101'), { condition: 'HP' });
+      await db.items.toCollection().modify({ createdAt: '2000-01-01T00:00:00Z' });
+      const o = await start(null);
+      await repo.changeOpening(o.id, [card('x:101', 1)]);
+      await repo.quickRemove('x:101');
+      expect(await repo.splitOpening(o.id)).toBe(1);
+      expect(await lots()).toEqual([['OP91-001', 1, null, 'HP']]);
+    });
+    it('carta com custo ainda sai da abertura e da coleção', async () => {
+      const o = await start(null);
+      await repo.changeOpening(o.id, [card('x:101', 2), card('x:102', 1)]);
+      await repo.splitOpening(o.id);
+      expect(await repo.changeOpening(o.id, [card('x:101', -1)])).toBe(0);
+      expect([await total('x:101'), (await get(o.id)).cards[0]!.split!.quantity]).toEqual([1, 1]);
+      expect(await repo.removeOpening(o.id, { cards: true, sealed: false })).toBe(0);
+      expect(await db.items.count()).toBe(0);
+    });
+    it('devolver o selado tira o custo das cartas que ficam', async () => {
+      const o = await start('s');
+      await repo.changeOpening(o.id, [card('x:101', 1)]);
+      await repo.splitOpening(o.id);
+      await repo.removeOpening(o.id, { cards: false, sealed: true });
+      expect([await lots(), (await db.sealed.get('s'))!.quantity]).toEqual([[['OP91-001', 1, null, 'NM']], 2]);
+    });
+    it('excluir só o registro mantém o custo nas cartas', async () => {
+      const o = await start('s');
+      await repo.changeOpening(o.id, [card('x:101', 1)]);
+      await repo.splitOpening(o.id);
+      await repo.removeOpening(o.id, { cards: false, sealed: false });
+      expect(await lots()).toEqual([['OP91-001', 1, 100, 'NM']]);
+    });
+  });
+});
+
+describe('conta da divisão', () => {
+  const o = (pricePaid: number | null, ...cards: OpenedCard[]) => opening({ pricePaid, cards });
+  const sum = (x: Opening) => splitCost(x)!.reduce((n: number, v, i) => n + Math.round((v ?? 0) * 100) * x.cards[i]!.quantity, 0) / 100;
+  it('é proporcional ao preço do dia, e carta sem preço fica sem parte', () => {
+    expect(splitCost(o(100, pulled('x:101', 2, 1), pulled('x:102', 1, 8), pulled('x:104', 3, null)))).toEqual([10, 80, null]);
+  });
+  it('a soma bate com o que foi pago, mesmo com arredondamento', () => {
+    const many = o(899.99, pulled('x:101', 137, 0.03), pulled('x:103', 91, 0.07), pulled('x:102', 1, 9.13), pulled('x:201', 1, 2));
+    expect(sum(many)).toBe(899.99);
+    expect(splitCost(many)!.every((v) => v !== null && v >= 0)).toBe(true);
+  });
+  it('conta todas as unidades abertas', () => expect(splitCost({ ...o(50, pulled('x:101', 1, 1)), quantity: 3 })).toEqual([150]));
+  it('sem preço pago ou sem valor não há o que dividir', () => {
+    expect([splitCost(o(null, pulled('x:101', 1, 1))), splitCost(o(100, pulled('x:104', 1, null))), splitCost(o(100))]).toEqual([null, null, null]);
+    expect(splitCost(o(0, pulled('x:101', 1, 1)))).toEqual([0]);
   });
 });

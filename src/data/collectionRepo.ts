@@ -1,9 +1,9 @@
 import type { Table } from 'dexie';
 import type { CloudBase, CloudLink, CollectionDb } from './db';
-import { DEFAULT_SETTINGS, type Binder, type CollectionItem, type Deck, type Match, type Opening, type OpeningTerms, type PortfolioDay, type Sale, type SaleTerms, type SealedItem, type Settings, type UserData, type WishlistItem } from '../domain/types';
+import { DEFAULT_SETTINGS, type Binder, type CollectionItem, type Deck, type Match, type OpenedCard, type Opening, type OpeningTerms, type PortfolioDay, type Sale, type SaleTerms, type SealedItem, type Settings, type UserData, type WishlistItem } from '../domain/types';
 import type { Entry } from '../domain/catalogIndex';
 import { isPlain, newItem, type ItemDetails } from '../domain/collection';
-import { changeCards, type PulledCard } from '../domain/openings';
+import { changeCards, splitCost, withoutSplit, type PulledCard } from '../domain/openings';
 import { NO_DATA, normalize, rowsById, same, TABLES } from '../domain/merge';
 import { parseSettings } from '../domain/validate';
 
@@ -171,11 +171,13 @@ export class CollectionRepo {
       const o = await this.db.openings.get(id);
       if (o) await this.db.openings.put({ ...o, ...terms, updatedAt: new Date().toISOString() });
     });
-  /** Tira cópias dos lotes sem detalhes, como os que a abertura cria. Devolve quantas não achou. */
-  private takePlain = async (printingId: string, finish: OpenedFinish, quantity: number) => {
+  /** Tira da coleção cópias que a abertura pôs: primeiro dos lotes sem detalhes, depois dos que só têm a parte dela no preço. Devolve quantas não achou. */
+  private takePulled = async (o: Opening, c: OpenedCard, quantity: number) => {
+    const plain = (i: CollectionItem) => i.finish === c.finish && isPlain({ ...i, finish: null });
+    const lots = await this.db.items.where('printingId').equals(c.printingId).toArray();
     let left = quantity;
-    for (const i of await this.db.items.where('printingId').equals(printingId).toArray()) {
-      if (!left || i.finish !== finish || !isPlain({ ...i, finish: null })) continue;
+    for (const i of [...lots.filter(plain), ...lots.filter((i) => !plain(i) && plain(withoutSplit(i, c.split, o)))]) {
+      if (!left) break;
       const n = Math.min(left, i.quantity);
       if (n === i.quantity) await this.db.items.delete(i.id);
       else await this.db.items.update(i.id, { quantity: i.quantity - n, updatedAt: new Date().toISOString() });
@@ -193,10 +195,10 @@ export class CollectionRepo {
       if (!o) return 0;
       let cards = o.cards;
       for (const { usd, ...r } of rows) {
-        const key = r.entry.printing.id, had = cards.find((c) => c.printingId === key && c.finish === r.finish)?.quantity ?? 0;
+        const key = r.entry.printing.id, old = cards.find((c) => c.printingId === key && c.finish === r.finish);
         cards = changeCards(cards, r, usd);
         if (!o.collect) continue;
-        if (r.quantity < 0) { stayed.set(key, (stayed.get(key) ?? 0) + await this.takePlain(key, r.finish, Math.min(had, -r.quantity))); continue; }
+        if (r.quantity < 0) { if (old) stayed.set(key, (stayed.get(key) ?? 0) + await this.takePulled(o, old, Math.min(old.quantity, -r.quantity))); continue; }
         // Troca de acabamento: a cópia que não pôde sair já está na coleção, e somá-la de novo a duplicaria.
         const extra = Math.min(stayed.get(key) ?? 0, r.quantity), n = r.quantity - extra;
         stayed.set(key, (stayed.get(key) ?? 0) - extra);
@@ -211,14 +213,69 @@ export class CollectionRepo {
     if (lot) await this.db.items.update(lot.id, { quantity: lot.quantity + quantity, updatedAt: new Date().toISOString() });
     else await this.db.items.add(newItem(e, { finish, quantity }));
   };
+  /** Tira das cartas a parte que receberam. Lote que volta a ser simples se junta ao que já existe. */
+  private clearSplit = async (o: Opening) => {
+    for (const c of o.cards) for (const id of c.split?.lots ?? []) {
+      const lot = await this.db.items.get(id), bare = lot && withoutSplit(lot, c.split, o);
+      if (!lot || bare === lot) continue;
+      const simple = (i: CollectionItem) => i.finish === c.finish && isPlain({ ...i, finish: null });
+      const twin = simple(bare!) ? (await this.db.items.where('printingId').equals(c.printingId).toArray()).find((i) => i.id !== id && simple(i)) : undefined, now = new Date().toISOString();
+      if (twin) { await this.db.items.update(twin.id, { quantity: twin.quantity + lot.quantity, updatedAt: now }); await this.db.items.delete(id); }
+      else await this.db.items.put({ ...bare!, updatedAt: now });
+    }
+  };
+  /**
+   * Divide o preço pago entre as cartas da coleção, refazendo uma divisão anterior.
+   * Procura as cópias em lotes sem preço pago: os simples e os que ganharam detalhes depois da abertura. Devolve quantas não achou, por já terem saído ou terem preço próprio.
+   */
+  splitOpening = (id: string): Promise<number> =>
+    this.db.transaction('rw', this.db.openings, this.db.items, async () => {
+      const o = await this.db.openings.get(id), plan = o && splitCost(o);
+      if (!o || !o.collect || !plan) return 0;
+      await this.clearSplit(o);
+      let missing = 0;
+      const now = new Date().toISOString(), cards: OpenedCard[] = [];
+      for (const [n, c] of o.cards.entries()) {
+        const paid = plan[n] ?? null;
+        if (paid === null) { cards.push({ ...c, split: null }); continue; }
+        const plain = (i: CollectionItem) => isPlain({ ...i, finish: null });
+        const lots = (await this.db.items.where('printingId').equals(c.printingId).toArray())
+          .filter((i) => i.finish === c.finish && i.language === 'EN' && i.pricePaid === null && (plain(i) || i.createdAt >= o.createdAt)).sort((a, b) => Number(plain(b)) - Number(plain(a)));
+        const cost = { pricePaid: paid, currency: o.currency, updatedAt: now }, got: string[] = [];
+        let left = c.quantity;
+        for (const i of lots) {
+          if (!left) break;
+          const q = Math.min(left, i.quantity), whole = q === i.quantity, part = { ...i, ...cost, acquiredAt: i.acquiredAt ?? o.date, id: whole ? i.id : crypto.randomUUID(), quantity: q };
+          if (!whole) await this.db.items.update(i.id, { quantity: i.quantity - q, updatedAt: now });
+          await this.db.items.put(part);
+          got.push(part.id);
+          left -= q;
+        }
+        missing += left;
+        cards.push({ ...c, split: { paid, quantity: c.quantity, lots: got } });
+      }
+      await this.db.openings.put({ ...o, cards, updatedAt: now });
+      return missing;
+    });
+  unsplitOpening = (id: string) =>
+    this.db.transaction('rw', this.db.openings, this.db.items, async () => {
+      const o = await this.db.openings.get(id);
+      if (!o) return;
+      await this.clearSplit(o);
+      await this.db.openings.put({ ...o, cards: o.cards.map((c) => ({ ...c, split: null })), updatedAt: new Date().toISOString() });
+    });
   /** Exclui o registro. As cartas e o produto só voltam ao que eram se `undo` pedir. Devolve quantas cópias não puderam sair da coleção. */
   removeOpening = (id: string, undo: { cards: boolean; sealed: boolean }): Promise<number> =>
     this.db.transaction('rw', this.db.openings, this.db.items, this.db.sealed, async () => {
       const o = await this.db.openings.get(id);
       if (!o) return 0;
       let left = 0;
-      if (undo.cards && o.collect) for (const c of o.cards) left += await this.takePlain(c.printingId, c.finish, c.quantity);
-      if (undo.sealed && o.sealed) await this.giveBack(this.db.sealed as unknown as Table<Sale['lot'], string>, o.sealed);
+      if (undo.cards && o.collect) for (const c of o.cards) left += await this.takePulled(o, c, c.quantity);
+      if (undo.sealed && o.sealed) {
+        // O custo volta com o produto: deixá-lo também nas cartas contaria duas vezes.
+        await this.clearSplit(o);
+        await this.giveBack(this.db.sealed as unknown as Table<Sale['lot'], string>, o.sealed);
+      }
       await this.db.openings.delete(id);
       return left;
     });

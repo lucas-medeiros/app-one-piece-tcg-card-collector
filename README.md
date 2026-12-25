@@ -69,6 +69,7 @@ Abriu um box ou booster? Em **Coleção → Selados**, toque no produto e em **A
 - Anote o que saiu com **Escanear**, **Escolher** ou **Digitar códigos**. As cartas entram na coleção junto; não as cadastre de novo.
 - Já tinha cadastrado as cartas? Desmarque **Pôr na coleção** ao registrar.
 - Com o preço pago preenchido, o app diz se valeu o preço, com os valores de hoje.
+- Depois de anotar tudo, **Dividir o preço entre as cartas** guarda em cada uma a parte dela como preço pago, e a venda passa a mostrar lucro. Divida antes de vender.
 - Para corrigir ou excluir, toque no lápis. Na exclusão, você decide o que volta atrás.
 
 ## Completar um set
