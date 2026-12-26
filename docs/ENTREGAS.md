@@ -62,7 +62,7 @@
 - O arquivo é um backup comum: qualquer versão do histórico do GitHub pode ser importada.
 
 **Ficou de fora**
-- Teste com uma conta real do GitHub: os testes usam um GitHub simulado, que segue a documentação da API.
+- Teste automático com uma conta real do GitHub: os testes usam um GitHub simulado, que segue a documentação da API. A ligação com uma conta real funcionou em 26/12/2026, em um aparelho; falta confirmar entre dois.
 - Criptografia do arquivo: ele fica legível para quem tem acesso ao repositório.
 - Sincronizar preferências, fila do scanner e troca em andamento.
 
